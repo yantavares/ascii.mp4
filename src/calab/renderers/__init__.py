@@ -35,6 +35,10 @@ def get_renderer(mode: str, color: bool = True, font: Path | None = None) -> Ren
         from calab.renderers.braille import BrailleRenderer
 
         return BrailleRenderer(color)
+    if mode == "hq":
+        from calab.renderers.glyph import GlyphRenderer
+
+        return GlyphRenderer(color, font)
     raise ValueError(f"modo desconhecido: {mode}")
 
 

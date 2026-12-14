@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
+import cv2
 import numpy as np
 
 from calab.cells import CellFrame
@@ -25,8 +26,7 @@ class Renderer(Protocol):
 
 def luminance(rgb: np.ndarray) -> np.ndarray:
     """Luminância 0–255 (float32) de um quadro RGB."""
-    f = rgb.astype(np.float32)
-    return 0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2]
+    return cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2GRAY).astype(np.float32)
 
 
 def to_gray_rgb(rgb: np.ndarray) -> np.ndarray:
@@ -45,6 +45,4 @@ def vivid(colors: np.ndarray, floor: int = 160) -> np.ndarray:
 def block_mean(img: np.ndarray, bh: int, bw: int) -> np.ndarray:
     """Média por blocos bh×bw (as dimensões da imagem são múltiplas do bloco)."""
     h, w = img.shape[:2]
-    rest = img.shape[2:]
-    v = img.reshape(h // bh, bh, w // bw, bw, *rest).astype(np.float32)
-    return v.mean(axis=(1, 3))
+    return cv2.resize(img, (w // bw, h // bh), interpolation=cv2.INTER_AREA)

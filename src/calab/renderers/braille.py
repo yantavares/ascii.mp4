@@ -36,5 +36,5 @@ class BrailleRenderer:
         chars = _GLYPHS[codes]
         fg = None
         if self.color:
-            fg = vivid(block_mean(rgb, 4, 2).astype(np.uint8))
+            fg = vivid(block_mean(rgb, 4, 2))
         return CellFrame(chars, fg, None)
