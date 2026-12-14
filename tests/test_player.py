@@ -120,3 +120,66 @@ def test_keys_handled_even_when_playback_is_late(monkeypatch):
     screen = FakeScreen(["q"])
     p._loop(screen)
     assert p.state.quit and screen.writes <= 3
+
+
+def test_should_prerender():
+    from calab.player import should_prerender
+
+    # a medição não inclui escrever no terminal: exige folga de 30% sobre o FPS do vídeo
+    assert should_prerender(18.0, 25.0)
+    assert should_prerender(30.0, 25.0)
+    assert not should_prerender(33.0, 25.0)
+
+
+def test_adapt_cols_for_slow_live_render():
+    from calab.player import adapt_cols
+
+    assert adapt_cols(100, 0.10) == 90  # 10 fps < 15 → reduz 10%
+    assert adapt_cols(100, 0.03) == 100
+    assert adapt_cols(42, 0.20) == 40  # nunca abaixo de 40
+    assert adapt_cols(40, 0.20) == 40
+
+
+class FakeCached:
+    prerendered = True
+    width, height, fps, duration, has_audio = 64, 36, 25.0, 1.0, False
+    rows, cols = 5, 10
+
+    def __init__(self, origin):
+        self.origin = origin
+
+    def seek(self, t):
+        pass
+
+    def frames(self, w=0, h=0):
+        from calab.cells import CellFrame
+
+        for i in range(3):
+            yield i * 0.0, CellFrame(np.full((5, 10), "#"), None, None)
+
+    def close(self):
+        pass
+
+
+def test_prerendered_source_draws_without_renderer(monkeypatch):
+    from calab import player as player_mod
+
+    monkeypatch.setattr(player_mod, "terminal_size", lambda: (80, 24))
+    p = player_mod.Player(FakeCached(LateSource(WallClock())), _state(mode="hq"), "x")
+    p.clock = WallClock()
+    p.renderer = lambda: (_ for _ in ()).throw(AssertionError("renderer usado"))
+    screen = FakeScreen([])
+    p._loop(screen)
+    assert screen.writes == 3
+
+
+def test_mode_change_leaves_cache_for_original_source(monkeypatch):
+    from calab import player as player_mod
+
+    monkeypatch.setattr(player_mod, "terminal_size", lambda: (80, 24))
+    clock = WallClock()
+    origin = LateSource(clock)
+    p = player_mod.Player(FakeCached(origin), _state(mode="hq"), "x")
+    p.clock = clock
+    p._loop(FakeScreen(["m", None, "q"]))
+    assert p.source is origin and p.state.mode == "ascii"

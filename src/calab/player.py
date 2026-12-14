@@ -8,12 +8,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from calab.audio import AudioPlayer, PcmStream, load_audio
+from calab.cache import cache_dir, cache_key, measure_fps, prerender
 from calab.cells import encode
 from calab.clock import AudioClock, WallClock
 from calab.geometry import MIN_COLS, MIN_ROWS, cell_aspect, fit, terminal_size
 from calab.motion import MotionEffect
 from calab.renderers import REALTIME_MODES, get_renderer
-from calab.sources import Source
+from calab.sources import FileSource, Source
 from calab.terminal import Screen
 
 SEEK_STEP = 5.0
@@ -85,6 +86,28 @@ def layout(
     return cols, rows, (term_cols - cols) // 2, (avail_rows - rows) // 2
 
 
+PRERENDER_HEADROOM = 1.3
+
+
+def should_prerender(measured_fps: float, video_fps: float) -> bool:
+    """Pré-processa quando o modo não tem folga sobre o FPS do vídeo.
+
+    ``measure_fps`` não inclui o custo de escrever no terminal, por isso a folga de 30%.
+    """
+    return measured_fps < PRERENDER_HEADROOM * video_fps
+
+
+LIVE_MIN_FPS = 15.0
+LIVE_MIN_COLS = 40
+
+
+def adapt_cols(cols: int, render_seconds: float, target_fps: float = LIVE_MIN_FPS, min_cols: int = LIVE_MIN_COLS) -> int:
+    """Na webcam, reduz a grade em 10% enquanto renderizar for lento demais para ``target_fps``."""
+    if render_seconds > 1.0 / target_fps and cols > min_cols:
+        return max(min_cols, int(cols * 0.9))
+    return cols
+
+
 class _FpsMeter:
     def __init__(self) -> None:
         self._ticks: deque[float] = deque(maxlen=60)
@@ -138,6 +161,8 @@ class Player:
         self.aspect = cell_aspect()
         self._renderers: dict[tuple[str, bool], object] = {}
         self.note = ""
+        self._cache_mode = (state.mode, state.color) if getattr(source, "prerendered", False) else None
+        self._render_ema = 0.0
 
     # -- auxiliares -------------------------------------------------------
     def renderer(self):
@@ -201,8 +226,20 @@ class Player:
         frame_dur = 1.0 / max(1.0, self.source.fps)
         last_drawn = ""
         while not self.state.quit:
+            prerendered = getattr(self.source, "prerendered", False)
+            if prerendered and (self.state.mode, self.state.color) != self._cache_mode:
+                # saiu do modo pré-processado: volta para o vídeo original no mesmo ponto
+                self.source = self.source.origin
+                prerendered, frames, current_layout = False, None, None
             tc, tr = terminal_size()
             lay = layout(tc, tr, self.source.width, self.source.height, self.state.show_status, self.aspect, self.max_cols)
+            if prerendered and lay is not None:
+                avail_rows = tr - 1 if self.state.show_status else tr
+                if self.source.cols > tc or self.source.rows > avail_rows:
+                    lay = None
+                else:
+                    c, r = self.source.cols, self.source.rows
+                    lay = (c, r, (tc - c) // 2, (avail_rows - r) // 2)
             if lay != current_layout:
                 current_layout, frames = lay, None
                 screen.clear()
@@ -224,9 +261,9 @@ class Player:
                     screen.clear()
                 continue
 
-            renderer = self.renderer()
+            renderer = None if prerendered else self.renderer()
             if frames is None:
-                pw, ph = renderer.pixel_size(cols, rows)
+                pw, ph = renderer.pixel_size(cols, rows) if renderer else (cols, rows)
                 self.source.seek(self.clock.time())
                 frames = self.source.frames(pw, ph)
                 self.motion.reset()
@@ -268,12 +305,68 @@ class Player:
             if self.state.paused:
                 continue
 
-            cells = renderer.render(rgb)
-            if self.state.motion:
-                cells = self.motion.apply(rgb, cells)
+            started = time.perf_counter()
+            if prerendered:
+                cells = rgb  # a fonte pré-processada já entrega células
+            else:
+                cells = renderer.render(rgb)
+                if self.state.motion:
+                    cells = self.motion.apply(rgb, cells)
             last_drawn = encode(cells, left=left, top=top)
             self.fps.tick()
             screen.write(last_drawn + self._status(screen, tc, tr))
+            if not self.seekable and self.state.mode == "hq":
+                spent = time.perf_counter() - started
+                self._render_ema = spent if not self._render_ema else 0.8 * self._render_ema + 0.2 * spent
+                new_cols = adapt_cols(cols, self._render_ema)
+                if new_cols != cols:
+                    self.max_cols, self._render_ema = new_cols, 0.0
+
+
+def prepare_source(
+    source: Source,
+    mode: str,
+    color: bool,
+    max_cols: int | None = None,
+    font: Path | None = None,
+    force: bool = False,
+    show_progress: bool = True,
+) -> Source:
+    """Para o modo hq em arquivo: mede o desempenho e, se não der conta do FPS, pré-processa."""
+    if mode != "hq" or not isinstance(source, FileSource):
+        return source
+    tc, tr = terminal_size()
+    lay = layout(tc, tr, source.width, source.height, True, cell_aspect(), max_cols)
+    if lay is None:
+        return source
+    cols, rows = lay[:2]
+    renderer = get_renderer(mode, color, font)
+    if not force and not should_prerender(measure_fps(source, renderer, cols, rows), source.fps):
+        return source
+    path = cache_dir() / f"{cache_key(source.path, mode, color, cols, rows)}.npz"
+    if not show_progress:
+        return prerender(source, renderer, cols, rows, path, lambda i, n: None)
+
+    from rich.console import Console
+    from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn, TimeRemainingColumn
+
+    console = Console()
+    with Progress(
+        TextColumn("[bold magenta]Pré-processando em alta qualidade"),
+        BarColumn(bar_width=None),
+        TaskProgressColumn(),
+        TextColumn("· restam"),
+        TimeRemainingColumn(),
+        console=console,
+        transient=True,
+    ) as progress:
+        task = progress.add_task("hq", total=None)
+
+        def report(done: int, total: int) -> None:
+            progress.update(task, completed=done, total=total)
+
+        cached = prerender(source, renderer, cols, rows, path, report)
+    return cached
 
 
 def play(
@@ -286,6 +379,8 @@ def play(
     audio: bool = True,
     max_cols: int | None = None,
     font: Path | None = None,
+    force_prerender: bool = False,
 ) -> None:
+    source = prepare_source(source, mode, color, max_cols, font, force=force_prerender)
     state = PlayerState(mode=mode, color=color, motion=motion)
     Player(source, state, title, loop=loop, audio=audio, max_cols=max_cols, font=font).run()
