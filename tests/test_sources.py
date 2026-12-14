@@ -1,0 +1,53 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from calab import assets_path
+from calab.errors import CalabError
+from calab.sources import FileSource
+
+SAMPLE = assets_path("SampleVideo.mp4")
+
+
+def test_file_source_metadata():
+    s = FileSource(SAMPLE)
+    assert (s.width, s.height) == (1280, 720) and round(s.fps) == 25
+    assert 5.0 < s.duration < 5.5 and s.has_audio
+
+
+def test_frames_are_resized_rgb():
+    t, rgb = next(FileSource(SAMPLE).frames(64, 36))
+    assert rgb.shape == (36, 64, 3) and rgb.dtype == np.uint8
+    assert t == pytest.approx(0, abs=0.05)
+
+
+def test_seek():
+    s = FileSource(SAMPLE)
+    s.seek(3.0)
+    t, _ = next(s.frames(16, 9))
+    assert 2.95 <= t <= 3.2
+
+
+def test_frames_restart_from_beginning():
+    s = FileSource(SAMPLE)
+    n = sum(1 for _ in s.frames(16, 9))
+    assert abs(n - 133) <= 3
+    t, _ = next(s.frames(16, 9))
+    assert t == pytest.approx(0, abs=0.05)
+
+
+def test_missing_file():
+    with pytest.raises(CalabError, match="Arquivo não encontrado"):
+        FileSource(Path("/nao/existe.mp4"))
+
+
+def test_not_a_video(tmp_path):
+    p = tmp_path / "x.mp4"
+    p.write_text("oi")
+    with pytest.raises(CalabError, match="como vídeo"):
+        FileSource(p)
+
+
+def test_silent_video_has_no_audio(silent_video):
+    assert not FileSource(silent_video).has_audio
