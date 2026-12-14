@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -79,3 +82,87 @@ class FileSource:
 
     def close(self) -> None:
         self._container.close()
+
+
+@dataclass
+class CameraInfo:
+    index: int
+    name: str
+    width: int
+    height: int
+
+
+def _camera_backend() -> int:
+    import cv2
+
+    return cv2.CAP_V4L2 if sys.platform.startswith("linux") else cv2.CAP_ANY
+
+
+def _camera_name(index: int) -> str:
+    sysfs = Path(f"/sys/class/video4linux/video{index}/name")
+    try:
+        name = sysfs.read_text().strip()
+        if name:
+            return name
+    except OSError:
+        pass
+    return f"Câmera {index}"
+
+
+def list_cameras(max_index: int = 8) -> list[CameraInfo]:
+    """Câmeras que abrem e entregam um quadro, testando os índices 0..max_index-1."""
+    import cv2
+
+    found: list[CameraInfo] = []
+    for i in range(max_index):
+        cap = cv2.VideoCapture(i, _camera_backend())
+        try:
+            if not cap.isOpened():
+                continue
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                continue
+            found.append(CameraInfo(i, _camera_name(i), frame.shape[1], frame.shape[0]))
+        finally:
+            cap.release()
+    return found
+
+
+class CameraSource:
+    """Webcam via OpenCV. Tempo dos quadros = relógio desde a abertura."""
+
+    duration = None
+    has_audio = False
+
+    def __init__(self, index: int, mirror: bool = True):
+        import cv2
+
+        self.index, self.mirror = index, mirror
+        self._cap = cv2.VideoCapture(index, _camera_backend())
+        ok = self._cap.isOpened()
+        frame = self._cap.read()[1] if ok else None
+        if not ok or frame is None:
+            self._cap.release()
+            raise CalabError(f"Não consegui abrir a câmera {index} (ela existe? está em uso?)")
+        self.height, self.width = frame.shape[:2]
+        fps = self._cap.get(cv2.CAP_PROP_FPS)
+        self.fps = float(fps) if fps and 1 <= fps <= 240 else 30.0
+        self._t0 = time.monotonic()
+
+    def seek(self, t: float) -> None:
+        pass
+
+    def frames(self, width: int, height: int) -> Iterator[tuple[float, np.ndarray]]:
+        import cv2
+
+        while True:
+            ok, frame = self._cap.read()
+            if not ok or frame is None:
+                return
+            frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+            if self.mirror:
+                frame = frame[:, ::-1]
+            yield time.monotonic() - self._t0, np.ascontiguousarray(frame[:, :, ::-1])
+
+    def close(self) -> None:
+        self._cap.release()
