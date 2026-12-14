@@ -6,7 +6,7 @@ original, que invertia o bloco a cada comparação.
 
 A pontuação de cada glifo ``g`` para uma célula ``x`` combina forma e brilho:
 
-    ‖g̃‖² − 2·x̃·g̃  +  BRIGHTNESS_WEIGHT·D·(k·x̄ − ḡ)²
+    SHAPE_PENALTY·‖g̃‖² − 2·x̃·g̃  +  BRIGHTNESS_WEIGHT·D·(k·x̄ − ḡ)²
 
 onde ``x̃``/``g̃`` são os desenhos sem a média (forma), ``x̄``/``ḡ`` as médias (brilho),
 ``D`` o número de pixels e ``k`` a cobertura do glifo mais denso (branco total = glifo
@@ -25,7 +25,8 @@ from calab.cells import CellFrame
 from calab.renderers.base import block_mean, luminance, vivid
 
 CELL_W, CELL_H = 8, 16
-BRIGHTNESS_WEIGHT = 4.0
+SHAPE_PENALTY = 0.2
+BRIGHTNESS_WEIGHT = 12.0
 CHARSET = "".join(chr(c) for c in range(32, 127))
 
 
@@ -120,7 +121,7 @@ class GlyphRenderer:
         xmean = x.mean(axis=1)
         x -= xmean[:, None]
         brightness = (self._k * xmean[:, None] - self._gmean[None, :]) ** 2
-        scores = self._g2[None, :] - 2.0 * (x @ self._gt) + BRIGHTNESS_WEIGHT * self._dim * brightness
+        scores = SHAPE_PENALTY * self._g2[None, :] - 2.0 * (x @ self._gt) + BRIGHTNESS_WEIGHT * self._dim * brightness
         idx = scores.argmin(axis=1).reshape(rows, cols)
         chars = self._chars[idx]
         fg = vivid(block_mean(np.ascontiguousarray(rgb), CELL_H, CELL_W)) if self.color else None
