@@ -140,6 +140,10 @@ class CameraSource:
         self.index, self.mirror = index, mirror
         self._cap = cv2.VideoCapture(index, _camera_backend())
         ok = self._cap.isOpened()
+        if ok:
+            # MJPG costuma liberar 30 fps em webcams USB (YUYV fica limitado pela banda)
+            self._cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+            self._cap.set(cv2.CAP_PROP_FPS, 30)
         frame = self._cap.read()[1] if ok else None
         if not ok or frame is None:
             self._cap.release()

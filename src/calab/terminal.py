@@ -79,7 +79,7 @@ class Screen:
 
     def restore(self) -> None:
         try:
-            self._raw_write("\x1b[0m" + SHOW_CURSOR + LEAVE_ALT)
+            self._raw_write("\x18" + SYNC_END + "\x1b[0m" + SHOW_CURSOR + LEAVE_ALT)
         finally:
             if self._saved is not None:
                 termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self._saved)

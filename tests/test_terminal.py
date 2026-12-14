@@ -50,3 +50,12 @@ def test_read_key_timeout_and_input(pty_pair):
         assert screen.read_key(0.01) is None
         os.write(master, b"\x1b[D")
         assert screen.read_key(0.5) == "left"
+
+
+def test_restore_cancels_partial_sequence_and_sync(pty_pair):
+    master, slave = pty_pair
+    with Screen(fd_in=slave, fd_out=slave):
+        pass
+    out = os.read(master, 65536)
+    # CAN (0x18) aborta uma sequência cortada no meio; depois encerra o synchronized output
+    assert b"\x18\x1b[?2026l" in out
