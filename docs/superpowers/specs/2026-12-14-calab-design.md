@@ -1,4 +1,4 @@
-# calabreso — design
+# calab — design
 
 Reescrita do projeto `calabreso.txt` (em `~/ascii.mp4`) como uma ferramenta única,
 bonita e fácil de instalar, que transforma vídeo e webcam em arte de texto no terminal.
@@ -11,7 +11,7 @@ detecção de movimento em C/FFmpeg) e o setup é pesado: OpenCV de desenvolvime
 FFmpeg-devel, g++, Python, `make`. O autor quer um **produto funcional para
 apresentar rodando**: fácil de baixar, fácil de usar, baseado em terminal, com áudio.
 
-Sucesso = alguém clona/instala com um comando, digita `calabreso`, escolhe um vídeo
+Sucesso = alguém clona/instala com um comando, digita `calab`, escolhe um vídeo
 ou a webcam num menu bonito e vê o vídeo em texto, com som sincronizado e sem piscar.
 
 ## Objetivos
@@ -54,7 +54,7 @@ ou a webcam num menu bonito e vê o vídeo em texto, com som sincronizado e sem 
   embutido: decodifica vídeo/áudio e codifica o `.mp4`), `miniaudio` (saída de áudio
   sem PortAudio/ALSA-dev), `rich` (menus, progresso, cabeçalho), `pillow`
   (rasterizar a fonte `.ttf`).
-- Projeto novo em `~/calabreso`, repositório git próprio. O repo antigo não é alterado.
+- Projeto novo em `~/calab`, repositório git próprio. O repo antigo não é alterado.
 
 ## Abordagens consideradas
 
@@ -72,13 +72,13 @@ ou a webcam num menu bonito e vê o vídeo em texto, com som sincronizado e sem 
 ### Uso (CLI)
 
 ```
-calabreso                         # menu interativo (o caminho principal da demo)
-calabreso play VIDEO [--mode M]   # toca arquivo com áudio
-calabreso cam [--device N] [--mode M]
-calabreso cams                    # lista e testa as câmeras (pré-visualização de cada)
-calabreso render VIDEO --mode hq  # pré-processa para cache e toca
-calabreso export VIDEO -o out.mp4 [--mode M]
-calabreso demo                    # toca o vídeo de exemplo embutido
+calab                         # menu interativo (o caminho principal da demo)
+calab play VIDEO [--mode M]   # toca arquivo com áudio
+calab cam [--device N] [--mode M]
+calab cams                    # lista e testa as câmeras (pré-visualização de cada)
+calab render VIDEO --mode hq  # pré-processa para cache e toca
+calab export VIDEO -o out.mp4 [--mode M]
+calab demo                    # toca o vídeo de exemplo embutido
 ```
 
 Opções comuns: `--mode`, `--width` (colunas; padrão = tamanho do terminal),
@@ -137,7 +137,7 @@ as setas. Espelhada horizontalmente por padrão (opção `--no-mirror`).
 
 ### Menu interativo
 
-`calabreso` sem argumentos: cabeçalho com o nome em arte de texto, e em seguida
+`calab` sem argumentos: cabeçalho com o nome em arte de texto, e em seguida
 escolha com setas: **Vídeo** (lista os vídeos da pasta atual e da pasta de vídeos do
 usuário, ou digitar caminho) / **Webcam** / **Demo** / **Exportar MP4**; depois o modo,
 com cada um indicando se é tempo real ou pré-processado.
@@ -150,17 +150,17 @@ para AAC, tudo via PyAV. Barra de progresso com tempo estimado.
 
 ### Instalação
 
-- `uv tool install git+https://github.com/yantavares/calabreso` → comando `calabreso`.
-- Sem instalar: `uvx --from git+… calabreso demo`.
+- `uv tool install git+https://github.com/yantavares/calab` → comando `calab`.
+- Sem instalar: `uvx --from git+… calab demo`.
 - `install.sh` de uma linha que instala o `uv` se faltar e depois a ferramenta.
 - Embute a fonte `ComicMono.ttf` e o `SampleVideo.mp4` (5 s) do projeto original.
 
 ### Estrutura do código
 
 ```
-calabreso/
+calab/
   pyproject.toml   README.md   README_EN.md   install.sh   LICENSE
-  src/calabreso/
+  src/calab/
     cli.py          # argumentos e subcomandos
     menu.py         # menu interativo
     sources.py      # leitura de arquivo (PyAV) e webcam (OpenCV), quadros RGB
@@ -183,18 +183,18 @@ arquivo final).
 
 ## Decisões minhas (para revisar)
 
-- Nome do comando/pasta: `calabreso`.
+- Nome do comando/pasta: `calab`.
 - Interface em português; README em pt e en, como o projeto original.
 - Modo padrão: `blocks` (o mais bonito em tempo real).
 - Atalhos de teclado e estrutura de pastas acima.
 - Câmera espelhada por padrão.
-- Cache do modo `hq` em `~/.cache/calabreso/`, chaveado por arquivo + modo + tamanho.
+- Cache do modo `hq` em `~/.cache/calab/`, chaveado por arquivo + modo + tamanho.
 - `requires-python = ">=3.12,<3.15"`: o Python do sistema é 3.15 e nem todo wheel
   existe para ele ainda; o `uv` baixa um Python suportado automaticamente.
 - Áudio multicanal (o vídeo de exemplo é 5.1) é mixado para estéreo na reprodução.
 - Webcam sem áudio (não captura microfone).
 - A URL do GitHub no README é um placeholder até o repositório existir; a instalação
-  local (`uv tool install ~/calabreso`) funciona desde já.
+  local (`uv tool install ~/calab`) funciona desde já.
 
 ## Deixado para quem construir
 
