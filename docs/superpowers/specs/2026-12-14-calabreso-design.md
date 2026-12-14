@@ -189,6 +189,12 @@ arquivo final).
 - Atalhos de teclado e estrutura de pastas acima.
 - Câmera espelhada por padrão.
 - Cache do modo `hq` em `~/.cache/calabreso/`, chaveado por arquivo + modo + tamanho.
+- `requires-python = ">=3.12,<3.15"`: o Python do sistema é 3.15 e nem todo wheel
+  existe para ele ainda; o `uv` baixa um Python suportado automaticamente.
+- Áudio multicanal (o vídeo de exemplo é 5.1) é mixado para estéreo na reprodução.
+- Webcam sem áudio (não captura microfone).
+- A URL do GitHub no README é um placeholder até o repositório existir; a instalação
+  local (`uv tool install ~/calabreso`) funciona desde já.
 
 ## Deixado para quem construir
 
