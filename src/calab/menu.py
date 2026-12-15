@@ -1,0 +1,257 @@
+"""Menu interativo com setas: escolhe fonte, câmera (com pré-visualização ao vivo), modo e opções."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from calab import assets_path, logo
+from calab.cells import encode
+from calab.errors import CalabError
+from calab.geometry import cell_aspect, fit, terminal_size
+from calab.renderers import MODE_LABELS, MODES, REALTIME_MODES, get_renderer
+from calab.sources import CameraInfo, CameraSource, list_cameras
+from calab.terminal import Screen
+
+VIDEO_EXTS = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"}
+ACCENT = "\x1b[38;2;255;95;210m"
+DIM = "\x1b[38;2;130;138;150m"
+BOLD = "\x1b[1m"
+RESET = "\x1b[0m"
+
+
+def move(index: int, key: str, n: int) -> int:
+    if n <= 0:
+        return 0
+    if key in ("up", "k"):
+        return (index - 1) % n
+    if key in ("down", "j"):
+        return (index + 1) % n
+    return index
+
+
+def find_videos(dirs: list[Path]) -> list[Path]:
+    found: list[Path] = []
+    for d in dirs:
+        try:
+            entries = sorted(Path(d).iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        found += [p for p in entries if p.is_file() and p.suffix.lower() in VIDEO_EXTS]
+    return found
+
+
+def _header(cols: int) -> list[str]:
+    return [""] + ["  " + line for line in logo.lines(max(10, cols - 2))] + [""]
+
+
+def _draw_list(screen: Screen, title: str, options: list[tuple[str, str]], index: int, footer: str) -> int:
+    """Desenha cabeçalho + lista; devolve a próxima linha livre (1-based)."""
+    text, next_row = _compose_list(title, options, index, footer)
+    screen.write(text)
+    return next_row
+
+
+def _compose_list(title: str, options: list[tuple[str, str]], index: int, footer: str) -> tuple[str, int]:
+    cols, rows = terminal_size()
+    out = ["\x1b[H\x1b[2J"]
+    lines = _header(cols) + [f"  {BOLD}{title}{RESET}", ""]
+    pad = max((len(label) for label, _ in options), default=0) + 3
+    for i, (label, desc) in enumerate(options):
+        text = label.ljust(pad) if desc else label
+        if i == index:
+            line = f"  {ACCENT}› {BOLD}{text}{RESET}"
+        else:
+            line = f"    {text}"
+        if desc:
+            line += f"{DIM}{desc}{RESET}"
+        lines.append(line[: cols + 40])
+    lines += ["", f"  {DIM}{footer}{RESET}"]
+    out.append("\r\n".join(lines))
+    return "".join(out), len(lines) + 1
+
+
+def select(screen: Screen, title: str, options: list[tuple[str, str]], index: int = 0) -> int | None:
+    footer = "↑/↓ escolher · enter confirmar · esc voltar"
+    while True:
+        _draw_list(screen, title, options, index, footer)
+        key = screen.read_key(1.0)
+        if key is None:
+            continue
+        if key == "enter":
+            return index
+        if key in ("esc", "q"):
+            return None
+        if key.isdigit() and 1 <= int(key) <= len(options):
+            return int(key) - 1
+        index = move(index, key, len(options))
+
+
+def ask_text(screen: Screen, title: str, prompt: str) -> str | None:
+    text = ""
+    while True:
+        _draw_list(screen, title, [], 0, "enter confirmar · esc voltar")
+        cols, _ = terminal_size()
+        screen.write(f"\x1b[{len(_header(cols)) + 3};3H{prompt}{ACCENT}{text}{RESET}█\x1b[K")
+        key = screen.read_key(1.0)
+        if key is None:
+            continue
+        if key == "enter":
+            return text.strip() or None
+        if key == "esc":
+            return None
+        if key == "backspace":
+            text = text[:-1]
+        elif key == "space":
+            text += " "
+        elif len(key) == 1 and key.isprintable():
+            text += key
+
+
+def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> int | None:
+    """Lista as câmeras com pré-visualização ao vivo da selecionada; devolve o índice escolhido."""
+    index, current, source, frames, size = 0, None, None, None, None
+    renderer = get_renderer("blocks")
+    options = [(f"{c.name}", f"#{c.index} · {c.width}×{c.height}") for c in cams]
+    try:
+        while True:
+            if current != index:
+                if source is not None:
+                    source.close()
+                source, frames, current = None, None, index
+                try:
+                    source = CameraSource(cams[index].index, mirror=mirror)
+                except CalabError:
+                    source = None
+            text, top = _compose_list("Escolha a câmera (pré-visualização ao vivo)", options, index,
+                                      "↑/↓ trocar de câmera · enter usar esta · esc voltar")
+            cols, rows = terminal_size()
+            avail = rows - top - 1
+            if source is not None and avail >= 4:
+                pc, pr = fit(source.width, source.height, min(cols - 4, 100), avail, cell_aspect())
+                if frames is None or size != (pc, pr):
+                    frames, size = source.frames(*renderer.pixel_size(pc, pr)), (pc, pr)
+                try:
+                    _, rgb = next(frames)
+                    text += encode(renderer.render(rgb), left=2, top=top)
+                except StopIteration:
+                    frames = None
+            elif source is None:
+                text += f"\x1b[{top + 1};3H{DIM}não consegui abrir esta câmera{RESET}"
+            screen.write(text)
+            key = screen.read_key(0.01 if source is not None else 0.5)
+            if key == "enter":
+                return cams[index].index
+            if key in ("esc", "q"):
+                return None
+            if key:
+                index = move(index, key, len(cams))
+    finally:
+        if source is not None:
+            source.close()
+
+
+@dataclass
+class Choice:
+    action: str  # "play" | "cam" | "export" | "quit"
+    path: Path | None = None
+    camera: int | None = None
+    mode: str = "blocks"
+    color: bool = True
+    motion: bool = False
+    loop: bool = False
+
+
+def _choose_mode(screen: Screen, live: bool) -> str | None:
+    options = []
+    for m in MODES:
+        kind = "tempo real" if m in REALTIME_MODES else ("ao vivo, reduz a grade se precisar" if live
+                                                          else "alta qualidade · pode pré-processar")
+        options.append((m, f"{MODE_LABELS[m]} — {kind}"))
+    i = select(screen, "Modo de renderização", options, MODES.index("blocks"))
+    return None if i is None else MODES[i]
+
+
+def _choose_options(screen: Screen, choice: Choice) -> Choice | None:
+    index = 0
+    while True:
+        yes = lambda b: "sim" if b else "não"  # noqa: E731
+        options = [
+            ("▶ Começar", f"modo {choice.mode}"),
+            (f"Cor: {yes(choice.color)}", "texto colorido ou monocromático"),
+            (f"Movimento: {yes(choice.motion)}", "destaca em vermelho o que se mexe"),
+        ]
+        i = select(screen, "Opções", options, index)
+        if i is None:
+            return None
+        if i == 0:
+            return choice
+        if i == 1:
+            choice.color = not choice.color
+        if i == 2:
+            choice.motion = not choice.motion
+        index = i
+
+
+def _choose_video(screen: Screen) -> Path | None:
+    home = Path.home()
+    videos = find_videos([Path.cwd(), home / "Videos", home / "Vídeos"])
+    options = [(p.name, str(p.parent)) for p in videos]
+    options.append(("Vídeo de exemplo", "SampleVideo.mp4 (5 s, com áudio)"))
+    options.append(("Digitar caminho…", ""))
+    i = select(screen, "Qual vídeo?", options)
+    if i is None:
+        return None
+    if i < len(videos):
+        return videos[i]
+    if i == len(videos):
+        return assets_path("SampleVideo.mp4")
+    text = ask_text(screen, "Caminho do vídeo", "› ")
+    return Path(text).expanduser() if text else None
+
+
+def _flow(screen: Screen) -> Choice:
+    main_options = [
+        ("Tocar vídeo", "arquivo com áudio"),
+        ("Webcam", "testa as câmeras e mostra ao vivo"),
+        ("Demo", "vídeo de exemplo em loop — m troca o modo"),
+        ("Exportar MP4", "grava o vídeo renderizado, com áudio"),
+        ("Sair", ""),
+    ]
+    while True:
+        i = select(screen, "O que vamos ver?", main_options)
+        if i is None or i == 4:
+            return Choice("quit")
+        if i == 2:
+            return Choice("play", path=assets_path("SampleVideo.mp4"), loop=True)
+        if i in (0, 3):
+            path = _choose_video(screen)
+            if path is None:
+                continue
+            mode = _choose_mode(screen, live=False)
+            if mode is None:
+                continue
+            choice = _choose_options(screen, Choice("play" if i == 0 else "export", path=path, mode=mode))
+            if choice:
+                return choice
+            continue
+        if i == 1:
+            _draw_list(screen, "Procurando câmeras…", [], 0, "")
+            cams = list_cameras()
+            if not cams:
+                select(screen, "Nenhuma câmera encontrada", [("Voltar", "")])
+                continue
+            index = pick_camera(screen, cams)
+            if index is None:
+                continue
+            mode = _choose_mode(screen, live=True)
+            if mode is None:
+                continue
+            choice = _choose_options(screen, Choice("cam", camera=index, mode=mode))
+            if choice:
+                return choice
+
+
+def next_choice() -> Choice:
+    with Screen() as screen:
+        return _flow(screen)
