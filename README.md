@@ -2,7 +2,15 @@
 
 # calab
 
-![ascii.mp4 em arte ASCII](docs/title.gif)
+```
+             ▝   ▝                ▄
+ ▄▖  ▄▖  ▄▖ ▗▄  ▗▄      ▗▄▄ ▗▄▖  ▗▜
+▝ ▐ ▐ ▝ ▐▘▝  ▐   ▐      ▐▐▐ ▐▘▜  ▛▐
+▗▀▜  ▀▚ ▐    ▐   ▐      ▐▐▐ ▐ ▐ ▐▄▟▖
+▝▄▜ ▝▄▞ ▝▙▞ ▗▟▄ ▗▟▄  ▐  ▐▐▐ ▐▙▛   ▐
+                            ▐
+                            ▝
+```
 
 **Esta é a nova versão do calabreso.txt. A versão original (C++ com Makefile) continua na branch [`main`](https://github.com/yantavares/ascii.mp4/tree/main).**
 
