@@ -62,6 +62,23 @@ class FileSource:
             self.duration = None
         self.has_audio = bool(self._container.streams.audio)
         self._start = 0.0
+        # vídeos de celular guardam a rotação como metadado: aplicamos como o ffmpeg faz
+        self._turns = self._probe_turns()
+        if self._turns % 2:
+            self.width, self.height = self.height, self.width
+
+    def _probe_turns(self) -> int:
+        """Quartos de volta (anti-horário) a aplicar em cada quadro, lidos do primeiro quadro."""
+        try:
+            frame = next(self._container.decode(self._stream))
+            rotation = getattr(frame, "rotation", 0) or 0
+        except (StopIteration, av.error.FFmpegError):
+            rotation = 0
+        try:
+            self._container.seek(0)
+        except av.error.FFmpegError:
+            pass
+        return round(rotation / 90) % 4
 
     def seek(self, t: float) -> None:
         self._start = max(0.0, t)
@@ -78,7 +95,12 @@ class FileSource:
                 t = frame.time if frame.time is not None else 0.0
                 if t < start - 0.5 / self.fps:
                     continue
-                rgb = frame.to_ndarray(width=width, height=height, format="rgb24", interpolation="AREA")
+                if self._turns % 2:
+                    rgb = frame.to_ndarray(width=height, height=width, format="rgb24", interpolation="AREA")
+                else:
+                    rgb = frame.to_ndarray(width=width, height=height, format="rgb24", interpolation="AREA")
+                if self._turns:
+                    rgb = np.ascontiguousarray(np.rot90(rgb, self._turns))
                 yield t, rgb
         except av.error.FFmpegError:
             return

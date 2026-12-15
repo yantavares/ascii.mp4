@@ -51,3 +51,15 @@ def test_not_a_video(tmp_path):
 
 def test_silent_video_has_no_audio(silent_video):
     assert not FileSource(silent_video).has_audio
+
+
+ROTATED = Path(__file__).parent / "data" / "rotated90.mp4"  # 64×36 armazenado, vermelho à esquerda, rotação 90°
+
+
+def test_rotated_video_is_displayed_upright():
+    s = FileSource(ROTATED)
+    assert (s.width, s.height) == (36, 64)
+    _, rgb = next(s.frames(18, 32))
+    assert rgb.shape == (32, 18, 3)
+    # como o ffmpeg mostra: a metade vermelha (esquerda no arquivo) vai para baixo
+    assert rgb[-2, 9, 0] > 150 and rgb[1, 9, 0] < 100
