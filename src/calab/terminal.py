@@ -13,6 +13,8 @@ from collections import deque
 ENTER_ALT = "\x1b[?1049h"
 LEAVE_ALT = "\x1b[?1049l"
 HIDE_CURSOR = "\x1b[?25l"
+NO_WRAP = "\x1b[?7l"  # linha que passe da largura não rola a tela
+WRAP = "\x1b[?7h"
 SHOW_CURSOR = "\x1b[?25h"
 SYNC_BEGIN = "\x1b[?2026h"
 SYNC_END = "\x1b[?2026l"
@@ -65,7 +67,7 @@ class Screen:
         if os.isatty(self.fd_in):
             self._saved = termios.tcgetattr(self.fd_in)
             tty.setcbreak(self.fd_in)
-        self._raw_write(ENTER_ALT + HIDE_CURSOR + CLEAR)
+        self._raw_write(ENTER_ALT + HIDE_CURSOR + NO_WRAP + CLEAR)
         if threading.current_thread() is threading.main_thread():
             self._old_sigterm = signal.signal(signal.SIGTERM, self._on_sigterm)
         return self
@@ -79,7 +81,7 @@ class Screen:
 
     def restore(self) -> None:
         try:
-            self._raw_write("\x18" + SYNC_END + "\x1b[0m" + SHOW_CURSOR + LEAVE_ALT)
+            self._raw_write("\x18" + SYNC_END + "\x1b[0m" + WRAP + SHOW_CURSOR + LEAVE_ALT)
         finally:
             if self._saved is not None:
                 termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self._saved)

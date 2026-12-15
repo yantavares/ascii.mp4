@@ -363,7 +363,7 @@ def prepare_source(
     renderer = get_renderer(mode, color, font)
     if not force and not should_prerender(measure_fps(source, renderer, cols, rows), source.fps):
         return source
-    path = cache_dir() / f"{cache_key(source.path, mode, color, cols, rows)}.npz"
+    path = cache_dir() / f"{cache_key(source.path, mode, color, cols, rows, font)}.npz"
     if not show_progress:
         return prerender(source, renderer, cols, rows, path, lambda i, n: None)
 

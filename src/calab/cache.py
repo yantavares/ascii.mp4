@@ -14,7 +14,7 @@ from calab.cells import CellFrame, encode
 from calab.renderers.base import Renderer
 from calab.sources import FileSource, Source
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2  # mude quando a renderização hq mudar
 
 
 def cache_dir() -> Path:
@@ -22,10 +22,14 @@ def cache_dir() -> Path:
     return Path(base) / "calab"
 
 
-def cache_key(path: Path, mode: str, color: bool, cols: int, rows: int) -> str:
+def cache_key(path: Path, mode: str, color: bool, cols: int, rows: int, font: Path | None = None) -> str:
     p = Path(path).resolve()
     st = p.stat()
-    raw = f"{CACHE_VERSION}|{p}|{st.st_mtime_ns}|{st.st_size}|{mode}|{color}|{cols}|{rows}"
+    font_id = ""
+    if font is not None:
+        f = Path(font).resolve()
+        font_id = f"{f}|{f.stat().st_mtime_ns}" if f.exists() else str(f)
+    raw = f"{CACHE_VERSION}|{p}|{st.st_mtime_ns}|{st.st_size}|{mode}|{color}|{cols}|{rows}|{font_id}"
     return hashlib.sha1(raw.encode()).hexdigest()[:20]
 
 
@@ -92,7 +96,7 @@ def _load(path: Path, cols: int, rows: int) -> dict[str, np.ndarray] | None:
         if data["idx"].shape[1:3] != (rows, cols):
             return None
         return data
-    except (OSError, KeyError, ValueError):
+    except Exception:  # cache corrompido ou incompleto: refaz
         return None
 
 

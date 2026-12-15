@@ -71,3 +71,11 @@ def test_restore_cancels_partial_sequence_and_sync(pty_pair):
     out = drain(master)
     # CAN (0x18) aborta uma sequência cortada no meio; depois encerra o synchronized output
     assert b"\x18\x1b[?2026l" in out
+
+
+def test_autowrap_disabled_while_active(pty_pair):
+    master, slave = pty_pair
+    with Screen(fd_in=slave, fd_out=slave):
+        pass
+    out = drain(master)
+    assert b"\x1b[?7l" in out and out.rindex(b"\x1b[?7h") > out.index(b"\x1b[?7l")

@@ -98,3 +98,19 @@ def test_prepare_source_ignores_realtime_modes():
 
     src = FileSource(SAMPLE)
     assert player_mod.prepare_source(src, "blocks", True, force=True, show_progress=False) is src
+
+
+def test_corrupt_cache_is_rebuilt(tmp_path):
+    p = tmp_path / "c.npz"
+    np.savez_compressed(p, times=np.zeros(500), idx=np.zeros((500, 4, 10), np.uint16))
+    p.write_bytes(p.read_bytes()[: p.stat().st_size // 2])  # gravação interrompida
+    cached = prerender(FileSource(SAMPLE), get_renderer("ascii"), 10, 4, p, lambda i, n: None)
+    assert len(list(cached.frames())) > 100
+
+
+def test_cache_key_includes_font(tmp_path):
+    p = tmp_path / "a.mp4"
+    p.write_bytes(b"x")
+    a = cache_key(p, "hq", True, 80, 24)
+    b = cache_key(p, "hq", True, 80, 24, font=tmp_path / "outra.ttf")
+    assert a != b
