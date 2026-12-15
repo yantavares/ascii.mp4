@@ -14,7 +14,7 @@
 > [!NOTE]
 > Esta branch tem o **calab**, a nova versão do calabreso.txt. A versão original, em C++ com Makefile, continua na branch [`main`](https://github.com/yantavares/ascii.mp4/tree/main).
 
-**Obrigado pelo suporte 🌠**
+**Obrigado pelo suporte ⭐️**
 
 ---
 
