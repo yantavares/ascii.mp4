@@ -1,11 +1,11 @@
 #!/bin/sh
 # Instala o calab em um comando:
-#   curl -LsSf https://raw.githubusercontent.com/yantavares/calab/main/install.sh | sh
+#   curl -LsSf https://raw.githubusercontent.com/yantavares/ascii.mp4/calab/install.sh | sh
 # ou, de um clone local:
 #   CALAB_SOURCE=. ./install.sh
 set -eu
 
-SOURCE="${CALAB_SOURCE:-git+https://github.com/yantavares/calab}"
+SOURCE="${CALAB_SOURCE:-git+https://github.com/yantavares/ascii.mp4@calab}"
 
 if ! command -v uv >/dev/null 2>&1; then
     echo "→ instalando o uv (gerenciador de pacotes Python)…"

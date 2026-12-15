@@ -6,19 +6,19 @@ Video and webcam as text art, right in your terminal, **with audio**.
 
 ![demo](docs/demo.gif)
 
-A rewrite of [calabreso.txt](https://github.com/yantavares/calabreso.txt): one tool instead of the
+A rewrite of [calabreso.txt](https://github.com/yantavares/ascii.mp4/tree/main) (`main` branch): one tool instead of the
 old scattered versions, one-command install, nothing to compile.
 
 ## Install
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/yantavares/calab/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/yantavares/ascii.mp4/calab/install.sh | sh
 ```
 
 Or, with [uv](https://docs.astral.sh/uv/) already installed:
 
 ```bash
-uv tool install git+https://github.com/yantavares/calab
+uv tool install git+https://github.com/yantavares/ascii.mp4@calab
 ```
 
 From a local clone: `CALAB_SOURCE=. ./install.sh` (or `uv tool install .`).
