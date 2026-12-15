@@ -90,10 +90,10 @@ Options that work with every command:
 
 | mode | what it looks like | real time |
 |---|---|---|
-| `blocks` (default) | colored `▀` half blocks, two pixels per character. The most faithful colors. | yes |
+| `ascii` (default) | plain ASCII, like the original version | yes |
+| `blocks` | colored `▀` half blocks, two pixels per character. The most faithful colors. | yes |
 | `braille` | braille dots, eight per character. The highest resolution. | yes |
 | `color` | colored ASCII | yes |
-| `ascii` | plain ASCII | yes |
 | `hq` | compares each piece of the picture with the font's characters and picks the closest one, like the original version's engine did | depends |
 
 `hq` looks the best, but it can't always keep up with the video. Before playing, calab measures its speed at your current terminal size. If it's too slow, calab pre-renders the video with a progress bar and plays it right after. The result is saved in `~/.cache/calab`, so the second time the video starts right away. On the webcam, `hq` shrinks the picture until it plays smoothly.

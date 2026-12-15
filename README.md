@@ -90,10 +90,10 @@ Opções que valem para todos os comandos:
 
 | modo | como fica | tempo real |
 |---|---|---|
-| `blocks` (padrão) | meio-blocos `▀` coloridos, com dois pixels por caractere. É o mais fiel às cores. | sim |
+| `ascii` (padrão) | ASCII sem cor, como na versão original | sim |
+| `blocks` | meio-blocos `▀` coloridos, com dois pixels por caractere. É o mais fiel às cores. | sim |
 | `braille` | pontos braille, oito por caractere. É o de maior resolução. | sim |
 | `color` | ASCII colorido | sim |
-| `ascii` | ASCII sem cor | sim |
 | `hq` | compara cada pedaço da imagem com os caracteres da fonte e escolhe o mais parecido, como fazia o motor da versão original | depende |
 
 O `hq` é o mais bonito, só que nem sempre consegue acompanhar o vídeo. Antes de tocar, o calab mede a velocidade dele no tamanho atual do terminal. Se ficar lento, ele pré-processa o vídeo com uma barra de progresso e toca logo depois. O resultado fica guardado em `~/.cache/calab`, então da segunda vez o vídeo começa na hora. Na webcam, o `hq` diminui a imagem até ela ficar fluida.

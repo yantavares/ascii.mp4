@@ -11,7 +11,7 @@ from calab import assets_path, logo
 from calab.cells import encode
 from calab.errors import CalabError
 from calab.geometry import cell_aspect, fit, terminal_size
-from calab.renderers import MODE_LABELS, MODES, REALTIME_MODES, get_renderer
+from calab.renderers import DEFAULT_MODE, MODE_LABELS, MODES, REALTIME_MODES, get_renderer
 from calab.sources import CameraInfo, CameraSource, list_cameras
 from calab.terminal import Screen
 
@@ -139,7 +139,7 @@ def ask_text(screen: Screen, title: str, prompt: str) -> str | None:
 def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> int | None:
     """Lista as câmeras com pré-visualização ao vivo da selecionada; devolve o índice escolhido."""
     index, current, source, frames, size = 0, None, None, None, None
-    renderer = get_renderer("blocks")
+    renderer = get_renderer(DEFAULT_MODE)
     options = [(f"{c.name}", f"#{c.index} · {c.width}×{c.height}") for c in cams]
     try:
         while True:
@@ -184,7 +184,7 @@ class Choice:
     action: str  # "play" | "cam" | "export" | "quit"
     path: Path | None = None
     camera: int | None = None
-    mode: str = "blocks"
+    mode: str = DEFAULT_MODE
     color: bool = True
     motion: bool = False
     loop: bool = False
@@ -196,7 +196,7 @@ def _choose_mode(screen: Screen, live: bool) -> str | None:
         kind = "tempo real" if m in REALTIME_MODES else ("ao vivo, reduz a grade se precisar" if live
                                                           else "alta qualidade · pode pré-processar")
         options.append((m, f"{MODE_LABELS[m]} — {kind}"))
-    i = select(screen, "Modo de renderização", options, MODES.index("blocks"))
+    i = select(screen, "Modo de renderização", options, MODES.index(DEFAULT_MODE))
     return None if i is None else MODES[i]
 
 

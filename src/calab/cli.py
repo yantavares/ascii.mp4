@@ -9,7 +9,7 @@ from rich.console import Console
 from calab import __version__, assets_path
 from calab.errors import CalabError
 from calab.player import play
-from calab.renderers import MODES
+from calab.renderers import DEFAULT_MODE, MODES
 from calab.sources import CameraSource, FileSource, list_cameras
 
 HELP_EPILOG = """\
@@ -24,7 +24,7 @@ exemplos:
 
 def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
-    p.add_argument("--mode", choices=MODES, default="blocks", help="modo de renderização (padrão: blocks)")
+    p.add_argument("--mode", choices=MODES, default=DEFAULT_MODE, help=f"modo de renderização (padrão: {DEFAULT_MODE})")
     p.add_argument("--mono", action="store_true", help="sem cor")
     p.add_argument("--motion", action="store_true", help="destaca em vermelho o que se mexe")
     p.add_argument("--no-audio", action="store_true", help="não toca o áudio")

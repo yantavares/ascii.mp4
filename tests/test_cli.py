@@ -56,7 +56,7 @@ def test_demo_loops_sample(monkeypatch):
     monkeypatch.setattr("calab.cli.play", lambda source, mode, color, motion, title, **kw: calls.update(
         mode=mode, path=source.path, **kw))
     assert main(["demo"]) == 0
-    assert calls["mode"] == "blocks" and calls["loop"] is True and calls["path"].name == "SampleVideo.mp4"
+    assert calls["mode"] == "ascii" and calls["loop"] is True and calls["path"].name == "SampleVideo.mp4"
 
 
 def test_render_forces_prerender(monkeypatch):
@@ -76,3 +76,14 @@ def test_export_of_bundled_sample_goes_to_current_dir(tmp_path, monkeypatch):
 def test_export_cli_bad_output_is_friendly(tmp_path, capsys):
     assert main(["export", str(assets_path("SampleVideo.mp4")), "-o", str(tmp_path / "x.xyz")]) == 1
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_default_mode_is_ascii_everywhere(monkeypatch):
+    from calab import menu
+    from calab.cli import build_parser
+
+    parser = build_parser()
+    for argv in (["play", "x.mp4"], ["cam"], ["cams"], ["export", "x.mp4"], ["demo"], ["render", "x.mp4"]):
+        assert parser.parse_args(argv).mode == "ascii", argv
+    assert menu.Choice("play").mode == "ascii"
+    assert menu.DEFAULT_MODE == "ascii"

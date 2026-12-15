@@ -7,6 +7,7 @@ from pathlib import Path
 from calab.renderers.base import Renderer
 
 MODES = ("ascii", "color", "blocks", "braille", "hq")
+DEFAULT_MODE = "ascii"
 REALTIME_MODES = ("ascii", "color", "blocks", "braille")
 
 MODE_LABELS = {
@@ -42,4 +43,4 @@ def get_renderer(mode: str, color: bool = True, font: Path | None = None) -> Ren
     raise ValueError(f"modo desconhecido: {mode}")
 
 
-__all__ = ["MODES", "REALTIME_MODES", "MODE_LABELS", "Renderer", "get_renderer"]
+__all__ = ["DEFAULT_MODE", "MODES", "REALTIME_MODES", "MODE_LABELS", "Renderer", "get_renderer"]
