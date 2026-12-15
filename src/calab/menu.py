@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from calab import assets_path, logo
 from calab.cells import encode
@@ -28,6 +30,29 @@ def move(index: int, key: str, n: int) -> int:
     if key in ("down", "j"):
         return (index + 1) % n
     return index
+
+
+def clean_path(text: str) -> Path:
+    """Caminho digitado, colado ou arrastado para o terminal (aspas, '\\ ', file://)."""
+    text = text.strip()
+    if text.startswith("file://"):
+        return Path(unquote(urlparse(text).path))
+    try:
+        parts = shlex.split(text)
+    except ValueError:
+        parts = [text.strip("'\"")]
+    if len(parts) == 1:
+        text = parts[0]
+    return Path(text).expanduser()
+
+
+def visible_window(index: int, n: int, height: int) -> tuple[int, int]:
+    """Faixa [início, fim) da lista que cabe em ``height`` linhas, sempre contendo ``index``."""
+    height = max(1, height)
+    if n <= height:
+        return 0, n
+    start = min(max(0, index - height // 2), n - height)
+    return start, start + height
 
 
 def find_videos(dirs: list[Path]) -> list[Path]:
@@ -57,7 +82,10 @@ def _compose_list(title: str, options: list[tuple[str, str]], index: int, footer
     out = ["\x1b[H\x1b[2J"]
     lines = _header(cols) + [f"  {BOLD}{title}{RESET}", ""]
     pad = max((len(label) for label, _ in options), default=0) + 3
-    for i, (label, desc) in enumerate(options):
+    start, end = visible_window(index, len(options), rows - len(lines) - 3)
+    if (start, end) != (0, len(options)):
+        footer = f"{footer} · {index + 1}/{len(options)}"
+    for i, (label, desc) in list(enumerate(options))[start:end]:
         text = label.ljust(pad) if desc else label
         if i == index:
             line = f"  {ACCENT}› {BOLD}{text}{RESET}"
@@ -206,8 +234,8 @@ def _choose_video(screen: Screen) -> Path | None:
         return videos[i]
     if i == len(videos):
         return assets_path("SampleVideo.mp4")
-    text = ask_text(screen, "Caminho do vídeo", "› ")
-    return Path(text).expanduser() if text else None
+    text = ask_text(screen, "Caminho do vídeo (pode arrastar o arquivo para cá)", "› ")
+    return clean_path(text) if text else None
 
 
 def _flow(screen: Screen) -> Choice:
@@ -250,6 +278,11 @@ def _flow(screen: Screen) -> Choice:
             choice = _choose_options(screen, Choice("cam", camera=index, mode=mode))
             if choice:
                 return choice
+
+
+def show_error(message: str) -> None:
+    with Screen() as screen:
+        select(screen, f"\x1b[38;2;255;110;110merro:{RESET}{BOLD} {message}", [("Voltar ao menu", "")])
 
 
 def next_choice() -> Choice:

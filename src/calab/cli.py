@@ -120,20 +120,23 @@ def _export(path: Path, out: Path | None, mode: str, color: bool, motion: bool, 
 
 
 def _run_menu() -> None:
-    from calab.menu import next_choice
+    from calab import menu
 
     while True:
-        choice = next_choice()
+        choice = menu.next_choice()
         if choice.action == "quit":
             return
-        if choice.action == "play":
-            play(FileSource(choice.path), choice.mode, choice.color, choice.motion, choice.path.name,
-                 loop=choice.loop)
-        elif choice.action == "cam":
-            _play_camera(choice.camera, choice.mode, choice.color, choice.motion, True)
-        elif choice.action == "export":
-            _export(choice.path, None, choice.mode, choice.color, choice.motion, None, None)
-            input("Enter para voltar ao menu…")
+        try:
+            if choice.action == "play":
+                play(FileSource(choice.path), choice.mode, choice.color, choice.motion, choice.path.name,
+                     loop=choice.loop)
+            elif choice.action == "cam":
+                _play_camera(choice.camera, choice.mode, choice.color, choice.motion, True)
+            elif choice.action == "export":
+                _export(choice.path, None, choice.mode, choice.color, choice.motion, None, None)
+                input("Enter para voltar ao menu…")
+        except CalabError as exc:
+            menu.show_error(str(exc))  # volta ao menu em vez de fechar o programa
 
 
 def _dispatch(args) -> int:
