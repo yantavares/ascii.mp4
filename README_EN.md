@@ -1,4 +1,5 @@
-ℹ️ Versão em Português: [README](README.md)
+>[!IMPORTANT]
+>Versão em Português: [README](README.md)
 
 ```
              ▝   ▝                ▄
@@ -24,6 +25,7 @@ calab is a terminal program that turns video into text art. It plays the result 
 3. Save the text-art version of a video as a new `.mp4` file, with the original audio.
 
 **Example** (takes a few seconds to load):
+
 ![Example](docs/demo.gif)
 
 ---
@@ -33,10 +35,8 @@ calab is a terminal program that turns video into text art. It plays the result 
 - Linux. calab was built and tested on Linux.
 - [uv](https://docs.astral.sh/uv/), the Python package manager. The install script below installs it for you if it is missing.
 
-You do not need to install Python, OpenCV, FFmpeg or a compiler yourself. uv downloads a compatible Python (3.12 to 3.14) when your system has none, and every other dependency ships prebuilt, FFmpeg included.
-
 > [!TIP]
-> We recommend the [kitty](https://sw.kovidgoyal.net/kitty/) terminal. It draws the screen on the GPU and supports 24-bit color, so video plays more smoothly and with accurate colors.
+> Runs best in [kitty](https://sw.kovidgoyal.net/kitty/).
 
 ---
 
@@ -62,7 +62,7 @@ cd ascii.mp4
 uv tool install .
 ```
 
-> [!WARNING]
+> [!NOTE]
 > If your shell says `calab: command not found` after installing, the folder `~/.local/bin` is not on your `PATH`. Run `uv tool update-shell` and open a new terminal.
 
 ---

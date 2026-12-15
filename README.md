@@ -24,7 +24,7 @@ O calab é um programa de terminal que transforma vídeo em arte de texto. Ele m
 2. Ver a webcam ao vivo no terminal.
 3. Salvar a versão em texto de um vídeo como um novo `.mp4`, com o áudio original.
 
-**Exemplo** (leva alguns segundos para carregar:
+**Exemplo** (leva alguns segundos para carregar):
 
 ![Exemplo](docs/demo.gif)
 
@@ -36,7 +36,7 @@ O calab é um programa de terminal que transforma vídeo em arte de texto. Ele m
 - [uv](https://docs.astral.sh/uv/), o gerenciador de pacotes Python. O script de instalação abaixo instala ele se ainda não estiver aí.
 
 > [!TIP]
-> Recomendamos usar o [kitty](https://sw.kovidgoyal.net/kitty/) como terminal. Ele desenha a tela pela placa de vídeo e tem cor de 24 bits, então o vídeo roda mais liso e com as cores certas.
+> Roda melhor no [kitty](https://sw.kovidgoyal.net/kitty/).
 
 ---
 
@@ -62,7 +62,7 @@ cd ascii.mp4
 uv tool install .
 ```
 
-> [!WARNING]
+> [!NOTE]
 > Se depois de instalar o terminal disser `calab: command not found`, a pasta `~/.local/bin` não está no seu `PATH`. Rode `uv tool update-shell` e abra um terminal novo.
 
 ---
