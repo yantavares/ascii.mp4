@@ -64,3 +64,15 @@ def test_render_forces_prerender(monkeypatch):
     monkeypatch.setattr("calab.cli.play", lambda source, mode, color, motion, title, **kw: calls.update(mode=mode, **kw))
     assert main(["render", str(assets_path("SampleVideo.mp4"))]) == 0
     assert calls["mode"] == "hq" and calls["force_prerender"] is True
+
+
+def test_export_of_bundled_sample_goes_to_current_dir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert main(["export", str(assets_path("SampleVideo.mp4")), "--width", "20", "--mode", "ascii"]) == 0
+    assert (tmp_path / "SampleVideo_calab.mp4").is_file()
+    assert not assets_path("SampleVideo_calab.mp4").exists()
+
+
+def test_export_cli_bad_output_is_friendly(tmp_path, capsys):
+    assert main(["export", str(assets_path("SampleVideo.mp4")), "-o", str(tmp_path / "x.xyz")]) == 1
+    assert "Traceback" not in capsys.readouterr().err

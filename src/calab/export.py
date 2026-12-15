@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
+import os
 from pathlib import Path
 
 import av
@@ -11,6 +12,7 @@ import numpy as np
 
 from calab.audio import CHANNELS, SAMPLE_RATE, load_audio
 from calab.cells import CellFrame
+from calab.errors import CalabError
 from calab.geometry import fit
 from calab.motion import MotionEffect
 from calab.renderers import get_renderer
@@ -20,6 +22,17 @@ from calab.sources import FileSource
 BACKGROUND = (12, 14, 18)
 MONO_INK = (220, 220, 220)
 AUDIO_CHUNK = 1024
+OUTPUT_EXTS = {".mp4", ".mov", ".mkv"}
+VIDEO_TIME_BASE = Fraction(1, 1000)  # ms: preserva o tempo real de cada quadro (vídeos de taxa variável)
+
+
+def _check_output(path: Path, out: Path) -> None:
+    if out.resolve() == Path(path).resolve():
+        raise CalabError("A saída é o mesmo arquivo do vídeo de entrada: escolha outro nome com -o")
+    if not out.parent.is_dir():
+        raise CalabError(f"Pasta de saída não existe: {out.parent}")
+    if out.suffix.lower() not in OUTPUT_EXTS:
+        raise CalabError("Use uma extensão .mp4, .mov ou .mkv para o arquivo de saída")
 
 
 class _MaskTable:
@@ -88,8 +101,24 @@ def export(
     progress: Callable[[int, int], None] | None = None,
     font: Path | None = None,
 ) -> Path:
-    source = FileSource(path)
     out = Path(out)
+    _check_output(path, out)
+    source = FileSource(path)
+    tmp = out.with_name(f".{out.stem}.calab-tmp{out.suffix}")
+    try:
+        n = _encode(source, path, tmp, mode, color, motion, cols, progress, font)
+        os.replace(tmp, out)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    finally:
+        source.close()
+    if progress:
+        progress(n, n)
+    return out
+
+
+def _encode(source, path, out, mode, color, motion, cols, progress, font) -> int:
     renderer = get_renderer(mode, color, font)
     atlas = load_atlas(font)
     effect = MotionEffect() if motion else None
@@ -104,6 +133,8 @@ def export(
         vstream = container.add_stream("libx264", rate=rate, options={"crf": "18", "preset": "veryfast"})
         vctx = vstream.codec_context
         vctx.width, vctx.height, vctx.pix_fmt = width, height, "yuv420p"
+        vctx.time_base = VIDEO_TIME_BASE
+        vstream.time_base = VIDEO_TIME_BASE
         astream = None
         if pcm is not None:
             astream = container.add_stream("aac", rate=SAMPLE_RATE)
@@ -125,15 +156,16 @@ def export(
                     container.mux(packet)
                 audio_pos += len(chunk)
 
-        n = 0
+        n, last_pts = 0, -1
         pw, ph = renderer.pixel_size(cols, rows)
         for t, rgb in source.frames(pw, ph):
             cells = renderer.render(rgb)
             if effect is not None:
                 cells = effect.apply(rgb, cells)
             frame = av.VideoFrame.from_ndarray(rasterize(cells, atlas), format="rgb24")
-            frame.pts = n
-            frame.time_base = 1 / rate
+            last_pts = max(last_pts + 1, round(t / VIDEO_TIME_BASE))
+            frame.pts = last_pts
+            frame.time_base = VIDEO_TIME_BASE
             for packet in vstream.encode(frame):
                 container.mux(packet)
             n += 1
@@ -146,7 +178,4 @@ def export(
         if astream is not None:
             for packet in astream.encode():
                 container.mux(packet)
-    source.close()
-    if progress:
-        progress(n, n)
-    return out
+    return n

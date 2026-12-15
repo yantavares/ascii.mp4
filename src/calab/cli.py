@@ -98,7 +98,10 @@ def _export(path: Path, out: Path | None, mode: str, color: bool, motion: bool, 
 
     from calab.export import export
 
-    out = out or path.with_name(f"{path.stem}_calab.mp4")
+    if out is None:
+        # ao lado do original, a menos que seja o vídeo embutido (pasta de instalação): aí, na pasta atual
+        folder = Path.cwd() if path.resolve().parent == assets_path("").resolve() else path.parent
+        out = folder / f"{path.stem}_calab.mp4"
     console = Console(stderr=True)
     with Progress(
         TextColumn(f"[bold magenta]Exportando[/] {path.name} [dim]({mode})"),

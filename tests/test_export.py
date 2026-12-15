@@ -1,8 +1,10 @@
 import av
 import numpy as np
+import pytest
 
 from calab import assets_path
 from calab.cells import CellFrame
+from calab.errors import CalabError
 from calab.export import export, rasterize
 from calab.renderers.glyph import GlyphAtlas
 
@@ -49,3 +51,44 @@ def test_export_reports_progress(tmp_path, silent_video):
     seen = []
     export(silent_video, tmp_path / "o.mp4", "ascii", False, True, cols=20, progress=lambda i, n: seen.append((i, n)))
     assert seen and seen[-1][0] == seen[-1][1] == 10
+
+
+def test_export_keeps_variable_frame_timing(tmp_path):
+    from conftest import make_vfr_video
+
+    src, times = make_vfr_video(tmp_path)
+    out = export(src, tmp_path / "o.mp4", "blocks", True, False, cols=20)
+    with av.open(str(out)) as c:
+        got = [f.time for f in c.decode(video=0)]
+    assert len(got) == len(times)
+    assert got[-1] == pytest.approx(times[-1], abs=0.15)  # 4,0 s, não 2,4 s
+
+
+def test_export_refuses_to_overwrite_input(tmp_path):
+    import shutil
+
+    src = tmp_path / "v.mp4"
+    shutil.copy(assets_path("SampleVideo.mp4"), src)
+    size = src.stat().st_size
+    with pytest.raises(CalabError, match="mesmo arquivo"):
+        export(src, src, "ascii", False, False, cols=20)
+    assert src.stat().st_size == size
+
+
+def test_export_bad_output_is_friendly(tmp_path, silent_video):
+    with pytest.raises(CalabError, match="Pasta de saída não existe"):
+        export(silent_video, tmp_path / "nao" / "o.mp4", "ascii", False, False, cols=20)
+    with pytest.raises(CalabError, match="extensão"):
+        export(silent_video, tmp_path / "o.xyz", "ascii", False, False, cols=20)
+
+
+def test_failed_export_leaves_no_partial_file(tmp_path, silent_video, monkeypatch):
+    import calab.export as ex
+
+    def boom(*a, **k):
+        raise RuntimeError("falhou")
+
+    monkeypatch.setattr(ex, "rasterize", boom)
+    with pytest.raises(RuntimeError):
+        export(silent_video, tmp_path / "o.mp4", "ascii", False, False, cols=20)
+    assert not list(tmp_path.glob("o*.mp4"))
