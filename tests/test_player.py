@@ -183,3 +183,62 @@ def test_mode_change_leaves_cache_for_original_source(monkeypatch):
     p.clock = clock
     p._loop(FakeScreen(["m", None, "q"]))
     assert p.source is origin and p.state.mode == "ascii"
+
+
+class EndingSource:
+    """Fonte sem duração conhecida (ex.: WebM gravado como stream) com quadros a 25 fps."""
+
+    width, height, fps, has_audio = 64, 36, 25.0, False
+    duration = None
+    live = False
+
+    def seek(self, t):
+        pass
+
+    def frames(self, w, h):
+        for i in range(10):
+            yield i * 0.04, np.zeros((h, w, 3), np.uint8)
+
+    def close(self):
+        pass
+
+
+def test_file_without_duration_respects_timing_and_ends_cleanly(monkeypatch):
+    import time as _t
+
+    from calab import player as player_mod
+
+    class SleepyScreen(FakeScreen):
+        def read_key(self, timeout):
+            _t.sleep(timeout)
+            return None
+
+    monkeypatch.setattr(player_mod, "terminal_size", lambda: (80, 24))
+    p = player_mod.Player(EndingSource(), _state(), "x")
+    p.clock = WallClock()
+    start = _t.monotonic()
+    p._loop(SleepyScreen([]))  # não pode levantar StopIteration
+    assert _t.monotonic() - start >= 0.3  # 10 quadros a 25 fps ≈ 0,36 s, não instantâneo
+
+
+def test_live_source_that_stops_gives_friendly_error(monkeypatch):
+    from calab import player as player_mod
+    from calab.errors import CalabError
+
+    class DeadCamera(EndingSource):
+        live = True
+
+    monkeypatch.setattr(player_mod, "terminal_size", lambda: (80, 24))
+    p = player_mod.Player(DeadCamera(), _state(), "x")
+    p.clock = WallClock()
+    with pytest.raises(CalabError, match="câmera parou"):
+        p._loop(FakeScreen([]))
+
+
+def test_status_line_file_without_duration_shows_elapsed():
+    line = status_line("pipe.webm", "blocks", 25, 3.2, None, False, 200, live=False)
+    assert "ao vivo" not in line and "00:03" in line and "←/→" not in line
+
+
+def test_status_line_live_flag():
+    assert "ao vivo" in status_line("Câmera 0", "blocks", 30, 1.0, None, False, 200, live=True)

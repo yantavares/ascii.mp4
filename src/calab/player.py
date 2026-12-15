@@ -11,6 +11,7 @@ from calab.audio import AudioPlayer, PcmStream, load_audio
 from calab.cache import cache_dir, cache_key, measure_fps, prerender
 from calab.cells import encode
 from calab.clock import AudioClock, WallClock
+from calab.errors import CalabError
 from calab.geometry import MIN_COLS, MIN_ROWS, cell_aspect, fit, terminal_size
 from calab.motion import MotionEffect
 from calab.renderers import REALTIME_MODES, get_renderer
@@ -61,10 +62,25 @@ def _mmss(t: float) -> str:
     return f"{t // 60:02d}:{t % 60:02d}"
 
 
-def status_line(title: str, mode: str, fps: float, t: float, duration: float | None, paused: bool, cols: int) -> str:
+def status_line(
+    title: str,
+    mode: str,
+    fps: float,
+    t: float,
+    duration: float | None,
+    paused: bool,
+    cols: int,
+    live: bool | None = None,
+) -> str:
     icon = "⏸" if paused else "▶"
-    when = f"{_mmss(t)} / {_mmss(duration)}" if duration else "● ao vivo"
-    help_text = HELP if duration else HELP_LIVE
+    live = duration is None if live is None else live
+    if live:
+        when = "● ao vivo"
+    elif duration:
+        when = f"{_mmss(t)} / {_mmss(duration)}"
+    else:
+        when = _mmss(t)
+    help_text = HELP if duration and not live else HELP_LIVE
     line = f"{icon} {title} · {mode} · {fps:.1f} fps · {when} · {help_text}"
     return line[: max(0, cols)]
 
@@ -155,7 +171,10 @@ class Player:
     ):
         self.source, self.state, self.title = source, state, title
         self.loop, self.audio, self.max_cols, self.font = loop, audio, max_cols, font
-        self.seekable = source.duration is not None
+        # live = webcam: sem relógio próprio (mostra o quadro mais recente). Arquivos sempre seguem
+        # os tempos dos quadros, mesmo sem duração conhecida (ex.: WebM gravado como stream).
+        self.live = bool(getattr(source, "live", False))
+        self.seekable = source.duration is not None and not self.live
         self.motion = MotionEffect()
         self.fps = _FpsMeter()
         self.aspect = cell_aspect()
@@ -182,6 +201,7 @@ class Player:
             self.source.duration,
             self.state.paused,
             term_cols,
+            live=self.live,
         )
         return f"\x1b[{term_rows};1H\x1b[0m\x1b[2K\x1b[38;2;150;160;175m{line}\x1b[0m"
 
@@ -272,23 +292,23 @@ class Player:
             # próximo quadro que ainda não está atrasado
             try:
                 t, rgb = next(frames)
-                if self.seekable:
+                if not self.live:
                     now = self.clock.time()
                     while t < now - frame_dur:
                         t, rgb = next(frames)
             except StopIteration:
-                if self.loop and self.seekable:
+                if self.live:
+                    raise CalabError("A câmera parou de enviar imagens (foi desconectada?)") from None
+                if self.loop:
                     self.clock.seek(0.0)
                     frames = None
                     continue
-                if self.seekable:
-                    return
-                raise
+                return
             # espera a hora do quadro atendendo teclas
             # (sempre consulta o teclado ao menos uma vez, mesmo atrasado)
             restart = False
             while True:
-                wait = t - self.clock.time() if self.seekable else 0.0
+                wait = 0.0 if self.live else t - self.clock.time()
                 key = screen.read_key(max(0.0, wait))
                 if key:
                     restart = self._handle(key)
@@ -315,7 +335,7 @@ class Player:
             last_drawn = encode(cells, left=left, top=top)
             self.fps.tick()
             screen.write(last_drawn + self._status(screen, tc, tr))
-            if not self.seekable and self.state.mode == "hq":
+            if self.live and self.state.mode == "hq":
                 spent = time.perf_counter() - started
                 self._render_ema = spent if not self._render_ema else 0.8 * self._render_ema + 0.2 * spent
                 new_cols = adapt_cols(cols, self._render_ema)

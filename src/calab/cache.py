@@ -54,6 +54,7 @@ class CachedSource:
     """Quadros já renderizados; ``frames`` devolve (t, CellFrame)."""
 
     prerendered = True
+    live = False
 
     def __init__(self, origin: FileSource, data: dict[str, np.ndarray], mode: str, color: bool):
         self.origin, self.mode, self.color = origin, mode, color

@@ -21,6 +21,7 @@ class Source(Protocol):
     fps: float
     duration: float | None
     has_audio: bool
+    live: bool  # True para webcam: sem tempos próprios, mostra sempre o quadro mais recente
 
     def frames(self, width: int, height: int) -> Iterator[tuple[float, np.ndarray]]:
         """Quadros (tempo em s, RGB height×width×3 uint8) a partir da posição atual."""
@@ -33,6 +34,8 @@ class Source(Protocol):
 
 class FileSource:
     """Arquivo de vídeo decodificado pelo FFmpeg embutido no PyAV."""
+
+    live = False
 
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -133,6 +136,7 @@ class CameraSource:
 
     duration = None
     has_audio = False
+    live = True
 
     def __init__(self, index: int, mirror: bool = True):
         import cv2
