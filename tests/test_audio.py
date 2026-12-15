@@ -35,3 +35,19 @@ def test_pcm_stream_read_shape_at_end():
     chunk = s.read(150)
     assert chunk.shape == (150, 2) and chunk[:100].all() and not chunk[100:].any()
     assert s.finished
+
+
+def test_audio_aligned_to_video_start():
+    from pathlib import Path
+
+    pcm = load_audio(Path(__file__).parent / "data" / "offset.ts")
+    # áudio começa ~23 ms antes do vídeo: esse trecho é descartado, não vira atraso
+    assert abs(len(pcm) / 48000 - 4.0) < 0.06
+
+
+def test_late_audio_is_padded_to_video_start():
+    from pathlib import Path
+
+    pcm = load_audio(Path(__file__).parent / "data" / "late_audio.ts")  # áudio começa ~0,98 s depois do vídeo
+    first_sound = int(np.argmax(np.abs(pcm[:, 0]) > 500)) / 48000
+    assert 0.9 < first_sound < 1.1

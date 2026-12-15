@@ -8,6 +8,8 @@ from pathlib import Path
 import av
 import numpy as np
 
+from calab.sources import video_start
+
 SAMPLE_RATE = 48000
 CHANNELS = 2
 
@@ -24,17 +26,28 @@ def load_audio(path: Path) -> np.ndarray | None:
         stream = container.streams.audio[0]
         resampler = av.AudioResampler(format="s16", layout="stereo", rate=SAMPLE_RATE)
         chunks: list[np.ndarray] = []
+        first_time: float | None = None
         try:
             for frame in container.decode(stream):
+                if first_time is None and frame.time is not None:
+                    first_time = frame.time
                 for out in resampler.resample(frame):
                     chunks.append(out.to_ndarray().reshape(-1, CHANNELS))
         except av.error.FFmpegError:
             pass
         for out in resampler.resample(None):
             chunks.append(out.to_ndarray().reshape(-1, CHANNELS))
+        video0 = video_start(container.streams.video[0]) if container.streams.video else 0.0
     if not chunks:
         return None
-    return np.ascontiguousarray(np.concatenate(chunks), dtype=np.int16)
+    pcm = np.concatenate(chunks)
+    # alinha ao 1º quadro de vídeo: o tempo 0 do player é o início do vídeo
+    shift = int(round(((first_time if first_time is not None else video0) - video0) * SAMPLE_RATE))
+    if shift > 0:
+        pcm = np.concatenate([np.zeros((shift, CHANNELS), np.int16), pcm])
+    elif shift < 0:
+        pcm = pcm[-shift:]
+    return np.ascontiguousarray(pcm, dtype=np.int16)
 
 
 class PcmStream:

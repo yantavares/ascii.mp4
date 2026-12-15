@@ -63,3 +63,21 @@ def test_rotated_video_is_displayed_upright():
     assert rgb.shape == (32, 18, 3)
     # como o ffmpeg mostra: a metade vermelha (esquerda no arquivo) vai para baixo
     assert rgb[-2, 9, 0] > 150 and rgb[1, 9, 0] < 100
+
+
+OFFSET_TS = Path(__file__).parent / "data" / "offset.ts"  # vídeo começa em 1,6 s, áudio em ~1,58 s
+
+
+def test_stream_start_offset_is_removed():
+    s = FileSource(OFFSET_TS)
+    t, _ = next(s.frames(16, 9))
+    assert t == pytest.approx(0, abs=0.05)
+    assert 3.9 <= s.duration <= 4.1
+
+
+def test_seek_in_transport_stream_returns_frames():
+    s = FileSource(OFFSET_TS)
+    for target in (1.0, 2.0, 3.0):
+        s.seek(target)
+        t, _ = next(s.frames(16, 9))
+        assert target - 0.05 <= t <= target + 0.3

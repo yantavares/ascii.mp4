@@ -32,6 +32,13 @@ class Source(Protocol):
     def close(self) -> None: ...
 
 
+def video_start(stream) -> float:
+    """Instante (s) do primeiro quadro do stream de vídeo; 0 se desconhecido."""
+    if stream.start_time is not None and stream.time_base:
+        return float(stream.start_time * stream.time_base)
+    return 0.0
+
+
 class FileSource:
     """Arquivo de vídeo decodificado pelo FFmpeg embutido no PyAV."""
 
@@ -62,6 +69,8 @@ class FileSource:
             self.duration = None
         self.has_audio = bool(self._container.streams.audio)
         self._start = 0.0
+        # alguns formatos (.ts/.m2ts/.mts) não começam em 0: os tempos passam a contar do 1º quadro
+        self.origin = video_start(self._stream)
         # vídeos de celular guardam a rotação como metadado: aplicamos como o ffmpeg faz
         self._turns = self._probe_turns()
         if self._turns % 2:
@@ -83,16 +92,46 @@ class FileSource:
     def seek(self, t: float) -> None:
         self._start = max(0.0, t)
 
+    def _rewind(self, start: float) -> None:
+        stream = self._stream
+        try:
+            if start > 0:
+                target = int((start + self.origin) / stream.time_base)
+                self._container.seek(target, stream=stream, backward=True)
+            else:
+                self._container.seek(0)
+        except av.error.FFmpegError:
+            pass  # fonte sem busca (ex.: .h264 cru): segue do ponto atual
+
     def frames(self, width: int, height: int) -> Iterator[tuple[float, np.ndarray]]:
         start, self._start = self._start, 0.0
-        stream = self._stream
-        if start > 0:
-            self._container.seek(int(start / stream.time_base), stream=stream, backward=True)
-        else:
+        yielded = False
+        for item in self._frames_from(start, width, height):
+            yielded = True
+            yield item
+        if not yielded and start > 0:
+            # a busca do contêiner falhou (comum em .ts): volta ao início e avança decodificando
+            self._start = 0.0
+            self._seekable_container()  # volta ao início, se der
+            for item in self._frames_from(start, width, height, rewind=False):
+                yield item
+
+    def _seekable_container(self) -> bool:
+        try:
             self._container.seek(0)
+            return True
+        except av.error.FFmpegError:
+            return False
+
+    def _frames_from(
+        self, start: float, width: int, height: int, rewind: bool = True
+    ) -> Iterator[tuple[float, np.ndarray]]:
+        stream = self._stream
+        if rewind:
+            self._rewind(start)
         try:
             for frame in self._container.decode(stream):
-                t = frame.time if frame.time is not None else 0.0
+                t = (frame.time if frame.time is not None else self.origin) - self.origin
                 if t < start - 0.5 / self.fps:
                     continue
                 if self._turns % 2:
