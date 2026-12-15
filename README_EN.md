@@ -35,6 +35,9 @@ calab is a terminal program that turns video into text art. It plays the result 
 
 You do not need to install Python, OpenCV, FFmpeg or a compiler yourself. uv downloads a compatible Python (3.12 to 3.14) when your system has none, and every other dependency ships prebuilt, FFmpeg included.
 
+> [!TIP]
+> We recommend the [kitty](https://sw.kovidgoyal.net/kitty/) terminal. It draws the screen on the GPU and supports 24-bit color, so video plays more smoothly and with accurate colors.
+
 ---
 
 ## Installation

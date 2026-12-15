@@ -35,6 +35,9 @@ O calab é um programa de terminal que transforma vídeo em arte de texto. Ele m
 - Linux. O calab foi feito e testado no Linux.
 - [uv](https://docs.astral.sh/uv/), o gerenciador de pacotes Python. O script de instalação abaixo instala ele se ainda não estiver aí.
 
+> [!TIP]
+> Recomendamos usar o [kitty](https://sw.kovidgoyal.net/kitty/) como terminal. Ele desenha a tela pela placa de vídeo e tem cor de 24 bits, então o vídeo roda mais liso e com as cores certas.
+
 ---
 
 ## Instalação
