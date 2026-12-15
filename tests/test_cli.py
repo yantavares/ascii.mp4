@@ -4,7 +4,7 @@ from calab.cli import main
 
 def test_version(capsys):
     assert main(["--version"]) == 0
-    assert "calab 0.1.0" in capsys.readouterr().out
+    assert "calab 2.0.0" in capsys.readouterr().out
 
 
 def test_assets_exist():
