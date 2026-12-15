@@ -51,3 +51,42 @@ def test_menu_errors_return_to_menu(monkeypatch, capsys):
     monkeypatch.setattr(menu, "show_error", lambda msg: shown.append(msg))
     assert cli.main([]) == 0
     assert shown and "Arquivo não encontrado" in shown[0]
+
+
+def test_camera_preview_fills_big_terminal():
+    from calab.menu import preview_size
+
+    # terminal grande (fonte pequena): a prévia usa a largura toda, sem teto fixo
+    pc, pr = preview_size(640, 480, cols=440, avail=250, aspect=0.5)
+    assert pc >= 400 and pr <= 250
+    # terminal baixo: limitada pela altura disponível
+    pc, pr = preview_size(640, 480, cols=440, avail=40, aspect=0.5)
+    assert pr <= 40 and pc >= 100
+
+
+def _plain(text):
+    import re
+
+    return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+
+
+def test_logo_scales_with_terminal():
+    from calab.logo import lines
+
+    small = [_plain(l) for l in lines(80, 24)]
+    big = [_plain(l) for l in lines(440, 270)]
+    assert len(small) == 4  # 3 linhas de letras + slogan, como antes
+    width = max(len(l) for l in big)
+    assert 100 <= width <= 440
+    assert len(big) >= 3 * 3 + 1  # letras pelo menos 3x maiores
+
+
+def test_menu_is_centered_in_big_terminal(monkeypatch):
+    from calab import menu
+
+    monkeypatch.setattr(menu, "terminal_size", lambda: (300, 90))
+    text, _ = menu._compose_list("Escolha", [("Demo", "toca o exemplo"), ("Sair", "")], 0, "rodapé")
+    rows = _plain(text).split("\r\n")
+    title = next(i for i, r in enumerate(rows) if "Escolha" in r)
+    assert title > 10  # centralizado na vertical
+    assert len(rows[title]) - len(rows[title].lstrip()) > 100  # e na horizontal

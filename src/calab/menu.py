@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,8 +67,21 @@ def find_videos(dirs: list[Path]) -> list[Path]:
     return found
 
 
-def _header(cols: int) -> list[str]:
-    return [""] + ["  " + line for line in logo.lines(max(10, cols - 2))] + [""]
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def _width(line: str) -> int:
+    return len(_ANSI.sub("", line))
+
+
+def _center(lines: list[str], cols: int) -> list[str]:
+    """Desloca um bloco de linhas para o centro horizontal, mantendo-as alinhadas entre si."""
+    pad = " " * max(0, (cols - max((_width(l) for l in lines), default=0)) // 2)
+    return [pad + l if l else l for l in lines]
+
+
+def _header(cols: int, rows: int | None = None) -> list[str]:
+    return [""] + _center(logo.lines(max(10, cols - 2), rows), cols) + [""]
 
 
 def _draw_list(screen: Screen, title: str, options: list[tuple[str, str]], index: int, footer: str) -> int:
@@ -77,33 +91,45 @@ def _draw_list(screen: Screen, title: str, options: list[tuple[str, str]], index
     return next_row
 
 
-def _compose_list(title: str, options: list[tuple[str, str]], index: int, footer: str) -> tuple[str, int]:
+def _compose_list(title: str, options: list[tuple[str, str]], index: int, footer: str,
+                  extra: list[str] | None = None, middle: bool = True) -> tuple[str, int]:
+    """Tela com logo + título + lista, centralizada. Devolve o texto e a próxima linha livre (1-based).
+
+    ``middle`` centraliza também na vertical; a escolha de câmera desliga isso para sobrar espaço
+    para a prévia embaixo.
+    """
     cols, rows = terminal_size()
-    out = ["\x1b[H\x1b[2J"]
-    lines = _header(cols) + [f"  {BOLD}{title}{RESET}", ""]
+    header = _header(cols, rows)
+    body = [f"{BOLD}{title}{RESET}", ""] + (extra or [])
     pad = max((len(label) for label, _ in options), default=0) + 3
-    start, end = visible_window(index, len(options), rows - len(lines) - 3)
+    start, end = visible_window(index, len(options), rows - len(header) - len(body) - 3)
     if (start, end) != (0, len(options)):
         footer = f"{footer} · {index + 1}/{len(options)}"
     for i, (label, desc) in list(enumerate(options))[start:end]:
         text = label.ljust(pad) if desc else label
         if i == index:
-            line = f"  {ACCENT}› {BOLD}{text}{RESET}"
+            line = f"{ACCENT}› {BOLD}{text}{RESET}"
         else:
-            line = f"    {text}"
+            line = f"  {text}"
         if desc:
             line += f"{DIM}{desc}{RESET}"
-        lines.append(line[: cols + 40])
-    lines += ["", f"  {DIM}{footer}{RESET}"]
-    out.append("\r\n".join(lines))
-    return "".join(out), len(lines) + 1
+        body.append(line[: cols + 40])
+    if footer:
+        body += ["", f"{DIM}{footer}{RESET}"]
+    lines = header + _center(body, cols)
+    top = max(0, (rows - len(lines)) // 2) if middle else 0
+    lines = [""] * top + lines
+    return "\x1b[H\x1b[2J" + "\r\n".join(lines), len(lines) + 1
 
 
 def select(screen: Screen, title: str, options: list[tuple[str, str]], index: int = 0) -> int | None:
     footer = "↑/↓ escolher · enter confirmar · esc voltar"
+    drawn = None
     while True:
-        _draw_list(screen, title, options, index, footer)
-        key = screen.read_key(1.0)
+        if drawn != (index, terminal_size()):
+            _draw_list(screen, title, options, index, footer)
+            drawn = (index, terminal_size())
+        key = screen.read_key(0.2)
         if key is None:
             continue
         if key == "enter":
@@ -118,9 +144,8 @@ def select(screen: Screen, title: str, options: list[tuple[str, str]], index: in
 def ask_text(screen: Screen, title: str, prompt: str) -> str | None:
     text = ""
     while True:
-        _draw_list(screen, title, [], 0, "enter confirmar · esc voltar")
-        cols, _ = terminal_size()
-        screen.write(f"\x1b[{len(_header(cols)) + 3};3H{prompt}{ACCENT}{text}{RESET}█\x1b[K")
+        line = f"{prompt}{ACCENT}{text}{RESET}█"
+        screen.write(_compose_list(title, [], 0, "enter confirmar · esc voltar", extra=[line])[0])
         key = screen.read_key(1.0)
         if key is None:
             continue
@@ -134,6 +159,11 @@ def ask_text(screen: Screen, title: str, prompt: str) -> str | None:
             text += " "
         elif len(key) == 1 and key.isprintable():
             text += key
+
+
+def preview_size(src_w: int, src_h: int, cols: int, avail: int, aspect: float) -> tuple[int, int]:
+    """Tamanho da prévia da câmera: o maior que cabe na largura e na altura livres do terminal."""
+    return fit(src_w, src_h, cols - 4, avail, aspect)
 
 
 def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> int | None:
@@ -152,20 +182,21 @@ def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> 
                 except CalabError:
                     source = None
             text, top = _compose_list("Escolha a câmera (pré-visualização ao vivo)", options, index,
-                                      "↑/↓ trocar de câmera · enter usar esta · esc voltar")
+                                      "↑/↓ trocar de câmera · enter usar esta · esc voltar", middle=False)
             cols, rows = terminal_size()
             avail = rows - top - 1
             if source is not None and avail >= 4:
-                pc, pr = fit(source.width, source.height, min(cols - 4, 100), avail, cell_aspect())
+                pc, pr = preview_size(source.width, source.height, cols, avail, cell_aspect())
                 if frames is None or size != (pc, pr):
                     frames, size = source.frames(*renderer.pixel_size(pc, pr)), (pc, pr)
                 try:
                     _, rgb = next(frames)
-                    text += encode(renderer.render(rgb), left=2, top=top)
+                    text += encode(renderer.render(rgb), left=max(0, (cols - pc) // 2), top=top)
                 except StopIteration:
                     frames = None
             elif source is None:
-                text += f"\x1b[{top + 1};3H{DIM}não consegui abrir esta câmera{RESET}"
+                msg = "não consegui abrir esta câmera"
+                text += f"\x1b[{top + 1};{max(1, (cols - len(msg)) // 2 + 1)}H{DIM}{msg}{RESET}"
             screen.write(text)
             key = screen.read_key(0.01 if source is not None else 0.5)
             if key == "enter":
