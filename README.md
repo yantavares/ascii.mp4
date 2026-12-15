@@ -1,7 +1,5 @@
 ℹ️ English Version: [README_EN](README_EN.md)
 
-# calab
-
 ```
              ▝   ▝                ▄
  ▄▖  ▄▖  ▄▖ ▗▄  ▗▄      ▗▄▄ ▗▄▖  ▗▜
@@ -12,17 +10,18 @@
                             ▝
 ```
 
-**Esta é a nova versão do calabreso.txt. A versão original (C++ com Makefile) continua na branch [`main`](https://github.com/yantavares/ascii.mp4/tree/main).**
+> [!NOTE]
+> Esta branch tem o **calab**, a nova versão do calabreso.txt. A versão original, em C++ com Makefile, continua na branch [`main`](https://github.com/yantavares/ascii.mp4/tree/main).
 
 **Obrigado pelo suporte 🌠**
 
 ---
 
-O calab transforma vídeos e a webcam em arte de texto e mostra o resultado direto no terminal, com o áudio sincronizado. Dá para usar de três jeitos:
+O calab é um programa de terminal que transforma vídeo em arte de texto. Ele mostra o resultado no próprio terminal, com o áudio original sincronizado. Dá para usar de três jeitos:
 
-1. Tocar um vídeo no terminal, com som.
-2. Ver a webcam ao vivo.
-3. Salvar o vídeo renderizado como `.mp4`, com o áudio original.
+1. Tocar um arquivo de vídeo no terminal, com som.
+2. Ver a webcam ao vivo no terminal.
+3. Salvar a versão em texto de um vídeo como um novo `.mp4`, com o áudio original.
 
 **Exemplo** (leva alguns segundos para carregar):
 ![Exemplo](docs/demo.gif)
@@ -31,9 +30,10 @@ O calab transforma vídeos e a webcam em arte de texto e mostra o resultado dire
 
 ## Requisitos
 
-Você só precisa do [uv](https://docs.astral.sh/uv/), e o script de instalação baixa ele se ainda não estiver aí. Não é preciso instalar OpenCV, FFmpeg nem compilador: as dependências vêm prontas e o FFmpeg já vem embutido.
+- Linux. O calab foi feito e testado no Linux.
+- [uv](https://docs.astral.sh/uv/), o gerenciador de pacotes Python. O script de instalação abaixo instala ele se ainda não estiver aí.
 
-O calab roda com Python 3.12 a 3.14. Se a sua máquina não tiver nenhum desses, o uv baixa um sozinho. Ele foi feito e testado no Linux.
+Você não precisa instalar Python, OpenCV, FFmpeg nem compilador. O uv baixa um Python compatível (3.12 a 3.14) se o seu sistema não tiver, e as outras dependências já vêm prontas, inclusive o FFmpeg.
 
 ---
 
@@ -45,13 +45,13 @@ Em um comando:
 curl -LsSf https://raw.githubusercontent.com/yantavares/ascii.mp4/calab/install.sh | sh
 ```
 
-Se você já tem o uv:
+Se você já tem o uv, este comando faz a mesma coisa:
 
 ```bash
 uv tool install git+https://github.com/yantavares/ascii.mp4@calab
 ```
 
-Para instalar a partir do código:
+Para instalar a partir de um clone local:
 
 ```bash
 git clone -b calab https://github.com/yantavares/ascii.mp4.git
@@ -59,78 +59,93 @@ cd ascii.mp4
 uv tool install .
 ```
 
+> [!WARNING]
+> Se depois de instalar o terminal disser `calab: command not found`, a pasta `~/.local/bin` não está no seu `PATH`. Rode `uv tool update-shell` e abra um terminal novo.
+
 ---
 
 ## Como usar
 
-Rode `calab` sem nada para abrir o menu. As setas escolhem e o enter confirma.
-
-```bash
-calab
-```
-
-Para ver funcionando sem escolher nada, rode a demo. Ela toca o vídeo de exemplo em loop, e a tecla `m` troca o modo:
+O jeito mais rápido de ver funcionando é a demo. Ela toca um vídeo de exemplo em loop:
 
 ```bash
 calab demo
 ```
 
+Para escolher tudo por um menu, rode `calab` sem nada. As setas escolhem e o enter confirma:
+
+```bash
+calab
+```
+
 ### Comandos
 
-| comando | o que faz |
+| Comando | O que faz |
 |---|---|
-| `calab` | abre o menu |
-| `calab demo` | toca o vídeo de exemplo em loop |
-| `calab play video.mp4` | toca um vídeo com áudio |
-| `calab cams` | procura as câmeras e mostra cada uma ao vivo para você escolher |
-| `calab cam` | abre a webcam direto (`--device N` escolhe qual) |
-| `calab render video.mp4` | pré-processa o vídeo no modo `hq` e depois toca |
-| `calab export video.mp4` | salva o vídeo renderizado em `.mp4`, com o áudio |
+| `calab` | Abre o menu. |
+| `calab demo` | Toca o vídeo de exemplo em loop. |
+| `calab play video.mp4` | Toca um arquivo de vídeo com o áudio. Use `--loop` para repetir. |
+| `calab cams` | Lista as câmeras com uma pequena prévia ao vivo de cada uma, para você escolher. |
+| `calab cam` | Abre a webcam padrão direto. Use `--device N` para escolher a câmera N. |
+| `calab render video.mp4` | Prepara o vídeo no modo `hq` antes e depois toca. |
+| `calab export video.mp4` | Salva o vídeo em texto como `.mp4`, com o áudio. |
 
 Opções que valem para todos os comandos:
 
-- `--mode` escolhe o modo (veja abaixo).
-- `--mono` tira a cor.
-- `--motion` pinta de vermelho o que está se mexendo.
-- `--no-audio` toca sem som.
-- `--width N` limita a largura em colunas.
-- `--font arquivo.ttf` troca a fonte usada pelo modo `hq` e pela exportação.
+| Opção | Efeito |
+|---|---|
+| `--mode MODO` | Escolhe o modo de renderização. Veja a próxima seção. |
+| `--mono` | Renderiza sem cor. |
+| `--motion` | Pinta de vermelho o que está se mexendo. |
+| `--no-audio` | Toca sem som. |
+| `--width N` | Limita a imagem a N colunas. |
+| `--font arquivo.ttf` | Troca a fonte usada pelo modo `hq` e pelo `export`. |
+
+> [!TIP]
+> A imagem da webcam vem espelhada, como câmera de selfie. Use `--no-mirror` no `calab cam` ou no `calab cams` para desligar.
 
 ### Modos
 
-| modo | como fica | tempo real |
+| Modo | Como fica | Roda ao vivo? |
 |---|---|---|
-| `ascii` (padrão) | ASCII sem cor, como na versão original | sim |
-| `blocks` | meio-blocos `▀` coloridos, com dois pixels por caractere. É o mais fiel às cores. | sim |
-| `braille` | pontos braille, oito por caractere. É o de maior resolução. | sim |
-| `color` | ASCII colorido | sim |
-| `hq` | compara cada pedaço da imagem com os caracteres da fonte e escolhe o mais parecido, como fazia o motor da versão original | depende |
+| `ascii` (padrão) | Caracteres ASCII sem cor, como na versão original. | Sim |
+| `color` | Caracteres ASCII, cada um com a cor daquele pedaço da imagem. | Sim |
+| `blocks` | Meio-blocos `▀` coloridos, dois pixels por caractere. É o mais fiel às cores. | Sim |
+| `braille` | Pontos braille, oito por caractere. É o com mais detalhe. | Sim |
+| `hq` | Para cada pedaço da imagem, escolhe o caractere cujo desenho mais se parece com ele, então as bordas viram `/`, `\`, `-`, `_` e assim por diante. É o mais próximo do motor da versão original. | Depende do tamanho do terminal |
 
-O `hq` é o mais bonito, só que nem sempre consegue acompanhar o vídeo. Antes de tocar, o calab mede a velocidade dele no tamanho atual do terminal. Se ficar lento, ele pré-processa o vídeo com uma barra de progresso e toca logo depois. O resultado fica guardado em `~/.cache/calab`, então da segunda vez o vídeo começa na hora. Na webcam, o `hq` diminui a imagem até ela ficar fluida.
+> [!NOTE]
+> O `hq` é o modo mais bonito e também o mais lento. Antes de tocar um vídeo em `hq`, o calab mede a velocidade dele no tamanho atual do terminal. Se não der para acompanhar o vídeo, ele prepara o vídeo inteiro antes, com uma barra de progresso, e toca logo depois. O resultado fica guardado em `~/.cache/calab`, então da próxima vez começa na hora. Na webcam não dá para preparar antes, então o `hq` diminui a imagem até ela ficar fluida.
 
 ### Teclas durante o vídeo
 
-- `espaço` pausa
-- `←` e `→` voltam e avançam 5 segundos
-- `m` troca o modo
-- `c` liga e desliga a cor
-- `d` liga e desliga o destaque de movimento
-- `h` esconde a barra de baixo
-- `q` sai
+| Tecla | Ação |
+|---|---|
+| `espaço` | Pausa ou continua. |
+| `←` / `→` | Volta ou avança 5 segundos (só em arquivos de vídeo). |
+| `m` | Troca para o próximo modo. |
+| `c` | Liga ou desliga a cor. |
+| `d` | Liga ou desliga o destaque de movimento. |
+| `h` | Esconde ou mostra a barra de status. |
+| `q` | Sai. |
 
 ### Saídas
 
-- `calab play`, `calab demo` e `calab cam` mostram o vídeo no terminal.
-- `calab export` salva o arquivo ao lado do vídeo original, com o nome `<nome>_calab.mp4`. Use `-o` para escolher outro nome.
+- `calab play`, `calab demo` e `calab cam` só mostram o vídeo no terminal. Não gravam nenhum arquivo.
+- `calab export` grava um arquivo novo ao lado do original, com o nome `<nome>_calab.mp4`. Use `-o` para escolher outro caminho. O vídeo original nunca é alterado.
 
 ---
 
 ## Dicas
 
-- Quanto menor a fonte do terminal, mais detalhe aparece. `Ctrl -` diminui a fonte na maioria dos terminais.
-- Deixe a janela do terminal grande.
-- Terminais com cor de 24 bits ficam melhores, como kitty, WezTerm, Ghostty, Alacritty e GNOME Terminal.
-- Se a imagem parecer esticada ou achatada, ajuste a proporção: `CALAB_CELL_ASPECT=0.45 calab demo`.
+> [!TIP]
+> Mais caracteres na tela é mais detalhe. Deixe a janela do terminal grande e a fonte pequena: `Ctrl` + `-` diminui a fonte na maioria dos terminais.
+
+> [!TIP]
+> Nos modos coloridos, use um terminal com cor de 24 bits, como kitty, WezTerm, Ghostty, Alacritty ou GNOME Terminal.
+
+> [!TIP]
+> Se a imagem parecer esticada ou achatada, ajuste a proporção dos caracteres, por exemplo `CALAB_CELL_ASPECT=0.45 calab demo`. Valores menores deixam a imagem mais baixa e valores maiores, mais alta. Sem essa variável, o calab lê o tamanho dos caracteres do terminal, ou usa 0.5 se o terminal não informar.
 
 ---
 

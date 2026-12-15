@@ -28,7 +28,13 @@ def terminal_size() -> tuple[int, int]:
 
 
 def cell_aspect() -> float:
-    """Proporção largura/altura da célula, usando os pixels informados pelo terminal se houver."""
+    """Proporção largura/altura da célula: CALAB_CELL_ASPECT, senão os pixels do terminal, senão 0.5."""
+    env = os.environ.get("CALAB_CELL_ASPECT")
+    if env:
+        try:
+            return float(env)
+        except ValueError:
+            pass
     for fd in (1, 0, 2):
         ws = _winsize(fd)
         if ws:
@@ -38,12 +44,6 @@ def cell_aspect() -> float:
                 if 0.2 <= aspect <= 1.5:
                     return aspect
             break
-    env = os.environ.get("CALAB_CELL_ASPECT")
-    if env:
-        try:
-            return float(env)
-        except ValueError:
-            pass
     return DEFAULT_ASPECT
 
 
