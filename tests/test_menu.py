@@ -53,15 +53,35 @@ def test_menu_errors_return_to_menu(monkeypatch, capsys):
     assert shown and "Arquivo não encontrado" in shown[0]
 
 
-def test_camera_preview_fills_big_terminal():
+def test_camera_preview_scales_but_stays_a_preview():
     from calab.menu import preview_size
 
-    # terminal grande (fonte pequena): a prévia usa a largura toda, sem teto fixo
+    # cresce com o terminal, mas fica bem menor que a tela cheia: é só uma prévia
     pc, pr = preview_size(640, 480, cols=440, avail=250, aspect=0.5)
-    assert pc >= 400 and pr <= 250
-    # terminal baixo: limitada pela altura disponível
+    assert 0.45 * 440 <= pc <= 0.6 * 440 and pr <= 250
+    small = preview_size(640, 480, cols=100, avail=30, aspect=0.5)
+    assert small[0] < pc
+    # terminal baixo: limitada pela altura disponível (menos a moldura)
     pc, pr = preview_size(640, 480, cols=440, avail=40, aspect=0.5)
-    assert pr <= 40 and pc >= 100
+    assert pr <= 38
+
+
+def test_preview_box_has_label_and_corners():
+    from calab.menu import preview_box
+
+    text = _plain(preview_box(left=10, top=5, width=30, height=4, label="prévia · câmera #2"))
+    assert "╭" in text and "╮" in text and "╰" in text and "╯" in text
+    assert "prévia · câmera #2" in text
+
+
+def test_camera_picker_says_it_is_a_preview(monkeypatch):
+    from calab import menu
+
+    monkeypatch.setattr(menu, "terminal_size", lambda: (120, 40))
+    text, _ = menu._compose_list(menu.CAMERA_TITLE, [("Cam", "#0")], 0, menu.CAMERA_FOOTER,
+                                 extra=menu.CAMERA_HINT, middle=False)
+    plain = _plain(text)
+    assert "passo 1 de 3" in plain and "prévia" in plain and "continuar" in plain
 
 
 def _plain(text):

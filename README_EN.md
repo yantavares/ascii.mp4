@@ -2,6 +2,8 @@
 
 # calab
 
+![ascii.mp4 as ASCII art](docs/title.gif)
+
 **This is the new version of calabreso.txt. The original version (C++ with a Makefile) is still on the [`main`](https://github.com/yantavares/ascii.mp4/tree/main) branch.**
 
 **Thank you for your support 🌠**

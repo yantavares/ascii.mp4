@@ -161,9 +161,27 @@ def ask_text(screen: Screen, title: str, prompt: str) -> str | None:
             text += key
 
 
+CAMERA_TITLE = "Webcam · passo 1 de 3: escolha a câmera"
+CAMERA_HINT = [f"{DIM}A imagem abaixo é só uma prévia para reconhecer cada câmera.{RESET}",
+               f"{DIM}Depois você escolhe o modo e a câmera abre em tela cheia.{RESET}", ""]
+CAMERA_FOOTER = "↑/↓ trocar de câmera · enter escolher esta e continuar · esc voltar"
+PREVIEW_SHARE = 0.6  # fração da largura do terminal que a prévia pode ocupar
+
+
 def preview_size(src_w: int, src_h: int, cols: int, avail: int, aspect: float) -> tuple[int, int]:
-    """Tamanho da prévia da câmera: o maior que cabe na largura e na altura livres do terminal."""
-    return fit(src_w, src_h, cols - 4, avail, aspect)
+    """Tamanho da prévia (sem a moldura): cresce com o terminal, mas fica menor que a tela cheia."""
+    return fit(src_w, src_h, max(1, int(cols * PREVIEW_SHARE)), max(1, avail - 2), aspect)
+
+
+def preview_box(left: int, top: int, width: int, height: int, label: str) -> str:
+    """Moldura em volta da prévia; ``left``/``top`` (base 0) são do canto, a imagem vai em +1/+1."""
+    label = f" {label} "[: max(0, width - 2)]
+    bar = "─" * max(0, width - 1 - len(label))
+    out = [f"\x1b[{top + 1};{left + 1}H{DIM}╭─{ACCENT}{label}{DIM}{bar}╮"]
+    for y in range(height):
+        out.append(f"\x1b[{top + 2 + y};{left + 1}H│\x1b[{top + 2 + y};{left + width + 2}H│")
+    out.append(f"\x1b[{top + height + 2};{left + 1}H╰{'─' * width}╯{RESET}")
+    return "".join(out)
 
 
 def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> int | None:
@@ -181,17 +199,20 @@ def pick_camera(screen: Screen, cams: list[CameraInfo], mirror: bool = True) -> 
                     source = CameraSource(cams[index].index, mirror=mirror)
                 except CalabError:
                     source = None
-            text, top = _compose_list("Escolha a câmera (pré-visualização ao vivo)", options, index,
-                                      "↑/↓ trocar de câmera · enter usar esta · esc voltar", middle=False)
+            text, top = _compose_list(CAMERA_TITLE, options, index, CAMERA_FOOTER,
+                                      extra=CAMERA_HINT, middle=False)
             cols, rows = terminal_size()
-            avail = rows - top - 1
-            if source is not None and avail >= 4:
+            avail = rows - top
+            if source is not None and avail >= 6:
                 pc, pr = preview_size(source.width, source.height, cols, avail, cell_aspect())
                 if frames is None or size != (pc, pr):
                     frames, size = source.frames(*renderer.pixel_size(pc, pr)), (pc, pr)
+                left = max(0, (cols - pc) // 2 - 1)
+                cam = cams[index]
+                text += preview_box(left, top, pc, pr, f"prévia · câmera #{cam.index}")
                 try:
                     _, rgb = next(frames)
-                    text += encode(renderer.render(rgb), left=max(0, (cols - pc) // 2), top=top)
+                    text += encode(renderer.render(rgb), left=left + 1, top=top + 1)
                 except StopIteration:
                     frames = None
             elif source is None:
@@ -272,7 +293,7 @@ def _choose_video(screen: Screen) -> Path | None:
 def _flow(screen: Screen) -> Choice:
     main_options = [
         ("Tocar vídeo", "arquivo com áudio"),
-        ("Webcam", "testa as câmeras e mostra ao vivo"),
+        ("Webcam", "escolhe a câmera (com prévia) e mostra ao vivo"),
         ("Demo", "vídeo de exemplo em loop — m troca o modo"),
         ("Exportar MP4", "grava o vídeo renderizado, com áudio"),
         ("Sair", ""),
